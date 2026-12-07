@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tigray POS - Settings</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="hdr">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <b id="setPageTitle">⚙️ የድርጅት እና PIN ቅንብር (Settings)</b>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <select id="setLangSel" onchange="changeSetLang()">
+        <option value="ti">ትግርኛ</option>
+        <option value="am" selected>አማርኛ</option>
+        <option value="en">English</option>
+      </select>
+      <button type="button" id="btnBack" class="by" onclick="goBackHome()">⬅️ ተመለስ</button>
+    </div>
+  </div>
+</div>
+
+<div style="max-width:500px;margin:0 auto;">
+  
+  <!-- 1. የድርጅት መረጃ -->
+  <div class="box" style="display:block;">
+    <h3 id="secBizInfo" style="margin-top:0;color:#0f172a;">🏢 የድርጅት መረጃ</h3>
+    <label id="lblBizName" style="font-size:12px;font-weight:bold;">የድርጅቱ ስም:</label>
+    <input type="text" id="setBizName" class="inp" placeholder="የድርጅት ስም">
+    <div style="font-size:12px;color:#64748b;margin-bottom:4px;">
+      🆔 Staff Join ID: <b id="setDevId" style="color:#0284c7;">-</b> | 📅 <span id="lblExp">የሚያበቃበት</span>: <b id="setExpDate">-</b>
+    </div>
+
+    <div id="tblRoomCountBox" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+      <div>
+        <label id="lblTblCnt" style="font-size:12px;font-weight:bold;">🍽️ የጠረጴዛ ብዛት (Tables):</label>
+        <input type="number" id="setTblCount" class="inp" min="1" max="100" value="12">
+      </div>
+      <div>
+        <label id="lblRmCnt" style="font-size:12px;font-weight:bold;">🛏️ የክፍሎች ብዛት (Rooms):</label>
+        <input type="number" id="setRoomCount" class="inp" min="1" max="100" value="10">
+      </div>
+    </div>
+
+    <div id="taxSettingBox" style="margin-top:6px;">
+      <label id="lblDefTax" style="font-size:12px;font-weight:bold;">🧾 ነባሪ የግብር መጠን (Default Tax):</label>
+      <select id="setTaxIdx" class="inp">
+        <option value="0">0% (ያለ ግብር / No Tax)</option>
+        <option value="1">2% TOT</option>
+        <option value="2" selected>15% VAT</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 2. የባንክ አካውንቶች -->
+  <div class="box" style="display:block;">
+    <h3 id="secBank" style="margin-top:0;color:#0284c7;">💳 የድርጅት ባንክ አካውንቶች (QR Menu)</h3>
+    <label style="font-size:12px;font-weight:bold;">🏦 CBE አካውንት ቁጥር:</label>
+    <input type="text" id="setCbe" class="inp" placeholder="1000...">
+    <label style="font-size:12px;font-weight:bold;">📱 Telebirr ስልክ ቁጥር:</label>
+    <input type="tel" id="setTb" class="inp" placeholder="09...">
+    <label id="lblOthBank" style="font-size:12px;font-weight:bold;">🏛️ ሌላ ባንክ (Other Bank):</label>
+    <input type="text" id="setOth" class="inp" placeholder="የባንክ ስም እና ቁጥር">
+  </div>
+  <!-- 3. የአስተናጋጆች ምዝገባ እና ምደባ -->
+  <div id="waiterModeCard" class="box" style="display:block;">
+    <h3 id="secWaiter" style="margin-top:0;color:#16a34a;">🧑‍🍳 የአስተናጋጆች ምዝገባ እና PIN</h3>
+    <label id="lblWMode" style="font-size:12px;font-weight:bold;">የአስተናጋጅ አሰራር ሁኔታ:</label>
+    <select id="setWaiterMode" class="inp">
+      <option value="all" id="optWAll">📢 ለሁሉም (ሁሉም አስተናጋጅ ሁሉንም ትዕዛዝ ያያል)</option>
+      <option value="assigned" id="optWAss">🔢 በጠረጴዛ ክፍፍል (የተመደበላቸውን ጠረጴዛ ብቻ)</option>
+    </select>
+
+    <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:8px;">
+      <div id="lblAddW" style="font-size:12px;font-weight:bold;margin-bottom:6px;color:#0f172a;">➕ አዲስ አስተናጋጅ ጨምር:</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;">
+        <input type="text" id="newWName" class="inp" placeholder="ስም" style="margin:0;padding:8px;">
+        <input type="number" id="newWPin" class="inp" placeholder="PIN (3001)" style="margin:0;padding:8px;">
+        <input type="text" id="newWTbls" class="inp" placeholder="ጠረጴዛ (1-5)" style="margin:0;padding:8px;">
+      </div>
+      <button type="button" id="btnAddW" class="bb" style="width:100%;margin-top:6px;padding:8px;" onclick="addWaiterStaff()">➕ አስተናጋጁን መዝግብ</button>
+    </div>
+    <ul id="waitersListUI" style="padding:0;list-style:none;margin:0;font-size:13px;"></ul>
+  </div>
+
+  <!-- 4. የሁሉም ሰራተኞች PIN መቀየሪያ -->
+  <div class="box" style="display:block;">
+    <h3 id="secPins" style="margin-top:0;color:#dc2626;">🔑 የሰራተኞች መግቢያ ኮዶች (PIN Management)</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div>
+        <label style="font-size:11px;font-weight:bold;">👑 ባለቤት (Owner PIN):</label>
+        <input type="number" id="setOwnerPin" class="inp" placeholder="1234">
+      </div>
+      <div>
+        <label style="font-size:11px;font-weight:bold;">💼 ካሸር (Cashier PIN):</label>
+        <input type="number" id="setCashierPin" class="inp" placeholder="2222">
+      </div>
+      <div id="waiterDefPinBox">
+        <label style="font-size:11px;font-weight:bold;">🧑‍🍳 ነባሪ አስተናጋጅ (Waiter PIN):</label>
+        <input type="number" id="setWaiterPin" class="inp" placeholder="3333">
+      </div>
+      <div id="kitchenPinBox">
+        <label style="font-size:11px;font-weight:bold;">🍳 ወጥ ሰሪ (Kitchen PIN):</label>
+        <input type="number" id="setKitchenPin" class="inp" placeholder="4444">
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. የፍቃድ ቁልፍ ማደሻ (License Key Renewal) -->
+  <div class="box" style="display:block;border:1.5px solid #16a34a;">
+    <h3 id="secRenew" style="margin-top:0;color:#16a34a;">🔑 የአገልግሎት ጊዜ ማደሻ (License Renewal)</h3>
+    <label id="lblRenewKey" style="font-size:12px;font-weight:bold;">አዲስ የፍቃድ ቁልፍ ያስገቡ (New License Key):</label>
+    <div style="display:flex;gap:6px;">
+      <input type="text" id="setNewKeyIn" class="inp" placeholder="123456-30-432" style="margin:0;">
+      <button type="button" id="btnApplyKey" class="bo" style="white-space:nowrap;" onclick="applyNewLicenseKey()">🔓 አድስ</button>
+    </div>
+  </div>
+
+  <button type="button" id="btnSaveAll" class="bg" style="width:100%;padding:13px;font-size:15px;margin-top:10px;" onclick="saveAllSettings()">💾 ሁሉንም ቅንብሮች እና ኮዶች አስቀምጥ</button>
+</div>
+<script>
+var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
+
+function isDbReady() {
+  return DB_URL.indexOf("YOUR-PROJECT") === -1 && DB_URL.startsWith("https://");
+}
+
+function safeParse(key, fallback) {
+  try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
+}
+
+function escapeHtml(str) {
+  return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+var bizId = localStorage.getItem('sys_biz_id') || "biz_000000";
+var bizType = localStorage.getItem('sys_biz_type') || "hotel";
+var devId = parseInt(localStorage.getItem('sys_dev_id') || bizId.replace("biz_", ""), 10) || 0;
+var expTime = parseInt(localStorage.getItem('sys_exp_time') || "0", 10);
+var banks = safeParse('sys_banks', { cbe: "", tb: "", oth: "" });
+var pins = safeParse('sys_pins', { owner: "1111", cashier: "2222", waiter: "3333", kitchen: "4444" });
+var wCfg = safeParse('sys_waiter_cfg', { mode: "all" });
+var waitersList = safeParse('sys_waiters_list', []);
+var currentRole = sessionStorage.getItem('sys_role') || "";
+
+if (currentRole !== "owner") {
+  var ask = prompt("🔒 ወደ ቅንብር (Settings) ለመግባት የባለቤት (Owner) PIN ያስገቡ፦");
+  if (ask !== String(pins.owner)) {
+    alert("❌ የተሳሳተ PIN! ወደ ቅንብር መግባት አይችሉም።");
+    window.location.href = (bizType === 'hotel' || bizType === 'univ') ? 'hotel.html' : 'shop.html';
+  } else {
+    sessionStorage.setItem('sys_role', 'owner');
+  }
+}
+var setI18n = {
+  am: {
+    pageTitle: "⚙️ የድርጅት እና PIN ቅንብር (Settings)",
+    back: "⬅️ ተመለስ",
+    secBiz: "🏢 የድርጅት መረጃ",
+    bizName: "የድርጅቱ ስም:",
+    exp: "የሚያበቃበት",
+    tblCnt: "🍽️ የጠረጴዛ ብዛት (Tables):",
+    rmCnt: "🛏️ የክፍሎች ብዛት (Rooms):",
+    defTax: "🧾 ነባሪ የግብር መጠን (Default Tax):",
+    secBank: "💳 የድርጅት ባንክ አካውንቶች (QR Menu)",
+    othBank: "🏛️ ሌላ ባንክ (Other Bank):",
+    secWaiter: "🧑‍🍳 የአስተናጋጆች ምዝገባ እና PIN",
+    wMode: "የአስተናጋጅ አሰራር ሁኔታ:",
+    wAll: "📢 ለሁሉም (ሁሉም አስተናጋጅ ሁሉንም ትዕዛዝ ያያል)",
+    wAss: "🔢 በጠረጴዛ ክፍፍል (የተመደበላቸውን ጠረጴዛ ብቻ)",
+    addW: "➕ አዲስ አስተናጋጅ ጨምር:",
+    btnAddW: "➕ አስተናጋጁን መዝግብ",
+    secPins: "🔑 የሰራተኞች መግቢያ ኮዶች (PIN Management)",
+    secRenew: "🔑 የአገልግሎት ጊዜ ማደሻ (License Renewal)",
+    renewKey: "አዲስ የፍቃድ ቁልፍ ያስገቡ (New License Key):",
+    applyKey: "🔓 አድስ",
+    saveAll: "💾 ሁሉንም ቅንብሮች እና ኮዶች አስቀምጥ",
+    savedOk: "✅ ሁሉም ቅንብሮች እና ኮዶች በተሳካ ሁኔታ ተቀምጠዋል!",
+    errPinLen: "ሁሉም PIN ቁጥሮች ቢያንስ ባለ 4 አሃዝ መሆን አለባቸው!",
+    errDupPin: "⚠️ የባለቤት፣ የካሸር እና የኩሽና PIN ተመሳሳይ መሆን የለባቸውም!",
+    keyOk: "✅ የአገልግሎት ጊዜዎ በ {d} ቀናት ታድሷል!",
+    keyBad: "❌ የተሳሳተ የፍቃድ ቁልፍ ነው!"
+  },
+  ti: {
+    pageTitle: "⚙️ ምድላው ትካልን PINን (Settings)",
+    back: "⬅️ ተመለስ",
+    secBiz: "🏢 ሓበሬታ ትካል",
+    bizName: "ሽም ትካል:",
+    exp: "ዘብቅዓሉ ዕለት",
+    tblCnt: "🍽️ በዝሒ ጣውላታት (Tables):",
+    rmCnt: "🛏️ በዝሒ ክፍልታት (Rooms):",
+    defTax: "🧾 ነባሪ መጠን ግብሪ (Default Tax):",
+    secBank: "💳 ናይ ትካል ባንኪ ኣካውንታት (QR Menu)",
+    othBank: "🏛️ ካልእ ባንክ (Other Bank):",
+    secWaiter: "🧑‍🍳 ምዝገባ ኣስተናገድትን PINን",
+    wMode: "ኣሰራርሓ ኣስተናገድቲ:",
+    wAll: "📢 ንኹሎም (ኩሎም ኣስተናገድቲ ኩሉ ትእዛዝ ይርእዩ)",
+    wAss: "🔢 ብክፍፍል ጣውላ (ዝተመደበሎም ጣውላ ጥራይ)",
+    addW: "➕ ሓድሽ ኣስተናጋጅ ወስኽ:",
+    btnAddW: "➕ ኣስተናጋጅ መዝግብ",
+    secPins: "🔑 መእተዊ ኮዳት ሰራሕተኛታት (PIN Management)",
+    secRenew: "🔑 መሐደሲ ግዜ ኣገልግሎት (License Renewal)",
+    renewKey: "ሓድሽ ናይ ፍቓድ ቁልፊ የእትዉ (New License Key):",
+    applyKey: "🔓 ኣሐድስ",
+    saveAll: "💾 ኩሎም ምድላዋትን ኮዳትን ዓቅብ",
+    savedOk: "✅ ኩሎም ምድላዋትን ኮዳትን ብትኽክል ተዓቂቦም ኣለዉ!",
+    errPinLen: "ኩሎም PIN ቁጽርታት ብውሕዱ ባዓል 4 ኣሃዝ ክኾኑ ኣለዎም!",
+    errDupPin: "⚠️ ናይ ዋና፣ ካሸርን ኩሽናን PIN ተመሳሳሊ ክኸውን የብሉን!",
+    keyOk: "✅ ግዜ ኣገልግሎትኩም ብ {d} መዓልታት ተሐዲሱ ኣሎ!",
+    keyBad: "❌ ዝተጋገየ ናይ ፍቓድ ቁልፊ እዩ!"
+  },
+  en: {
+    pageTitle: "⚙️ Business & PIN Settings",
+    back: "⬅️ Back",
+    secBiz: "🏢 Business Information",
+    bizName: "Business Name:",
+    exp: "Expires",
+    tblCnt: "🍽️ Number of Tables:",
+    rmCnt: "🛏️ Number of Rooms:",
+    defTax: "🧾 Default Tax Rate:",
+    secBank: "💳 Business Bank Accounts (QR Menu)",
+    othBank: "🏛️ Other Bank:",
+    secWaiter: "🧑‍🍳 Waiters Registration & PIN",
+    wMode: "Waiter Assignment Mode:",
+    wAll: "📢 All Tables (Every waiter sees all orders)",
+    wAss: "🔢 Assigned Zones (Assigned tables only)",
+    addW: "➕ Add New Waiter:",
+    btnAddW: "➕ Register Waiter",
+    secPins: "🔑 Staff Login PINs (PIN Management)",
+    secRenew: "🔑 License Renewal",
+    renewKey: "Enter New License Key:",
+    applyKey: "🔓 Renew",
+    saveAll: "💾 Save All Settings & Codes",
+    savedOk: "✅ All settings and codes saved successfully!",
+    errPinLen: "All PINs must be at least 4 digits!",
+    errDupPin: "⚠️ Owner, Cashier, and Kitchen PINs must be different!",
+    keyOk: "✅ License renewed for {d} days!",
+    keyBad: "❌ Invalid License Key!"
+  }
+};
+var curSetLg = localStorage.getItem('sys_lang') || 'am';
+document.getElementById('setLangSel').value = curSetLg;
+
+function changeSetLang() {
+  curSetLg = document.getElementById('setLangSel').value;
+  localStorage.setItem('sys_lang', curSetLg);
+  var t = setI18n[curSetLg] || setI18n['am'];
+  document.getElementById('setPageTitle').innerText = t.pageTitle;
+  document.getElementById('btnBack').innerText = t.back;
+  document.getElementById('secBizInfo').innerText = t.secBiz;
+  document.getElementById('lblBizName').innerText = t.bizName;
+  document.getElementById('lblExp').innerText = t.exp;
+  document.getElementById('lblTblCnt').innerText = t.tblCnt;
+  document.getElementById('lblRmCnt').innerText = t.rmCnt;
+  document.getElementById('lblDefTax').innerText = t.defTax;
+  document.getElementById('secBank').innerText = t.secBank;
+  document.getElementById('lblOthBank').innerText = t.othBank;
+  document.getElementById('secWaiter').innerText = t.secWaiter;
+  document.getElementById('lblWMode').innerText = t.wMode;
+  document.getElementById('optWAll').innerText = t.wAll;
+  document.getElementById('optWAss').innerText = t.wAss;
+  document.getElementById('lblAddW').innerText = t.addW;
+  document.getElementById('btnAddW').innerText = t.btnAddW;
+  document.getElementById('secPins').innerText = t.secPins;
+  document.getElementById('secRenew').innerText = t.secRenew;
+  document.getElementById('lblRenewKey').innerText = t.renewKey;
+  document.getElementById('btnApplyKey').innerText = t.applyKey;
+  document.getElementById('btnSaveAll').innerText = t.saveAll;
+}
+
+document.getElementById('setBizName').value = localStorage.getItem('sys_biz_name') || "";
+document.getElementById('setDevId').innerText = devId || "-";
+document.getElementById('setExpDate').innerText = expTime > 0 ? new Date(expTime).toLocaleDateString() : "-";
+
+document.getElementById('setTblCount').value = parseInt(localStorage.getItem('tc'), 10) || 12;
+document.getElementById('setRoomCount').value = parseInt(localStorage.getItem('rmc'), 10) || 10;
+document.getElementById('setTaxIdx').value = localStorage.getItem('sys_tax_idx') || "2";
+
+document.getElementById('setCbe').value = banks.cbe || "";
+document.getElementById('setTb').value = banks.tb || "";
+document.getElementById('setOth').value = banks.oth || "";
+
+document.getElementById('setOwnerPin').value = pins.owner || "1111";
+document.getElementById('setCashierPin').value = pins.cashier || "2222";
+document.getElementById('setWaiterPin').value = pins.waiter || "3333";
+document.getElementById('setKitchenPin').value = pins.kitchen || "4444";
+document.getElementById('setWaiterMode').value = wCfg.mode || "all";
+
+if (bizType !== 'hotel' && bizType !== 'univ') {
+  document.getElementById('waiterModeCard').style.display = 'none';
+  document.getElementById('tblRoomCountBox').style.display = 'none';
+  document.getElementById('kitchenPinBox').style.display = 'none';
+  document.getElementById('waiterDefPinBox').style.display = 'none';
+  document.getElementById('taxSettingBox').style.display = 'none';
+}
+
+function renderWaitersUI() {
+  var u = document.getElementById('waitersListUI');
+  if (!u) return;
+  u.innerHTML = "";
+  waitersList.forEach(function(w, idx) {
+    var li = document.createElement('li');
+    li.style.cssText = "padding:6px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;";
+    li.innerHTML = "<span>🧑‍🍳 <b>" + escapeHtml(w.name) + "</b> | PIN: <b>" + escapeHtml(w.pin) + "</b> | ጣውላ: <b>" + escapeHtml(w.tables || "ሁሉም") + "</b></span>" +
+      '<button type="button" class="br" style="padding:3px 7px;" onclick="waitersList.splice(' + idx + ',1);renderWaitersUI();">❌</button>';
+    u.appendChild(li);
+  });
+}
+renderWaitersUI();
+
+function addWaiterStaff() {
+  var nm = document.getElementById('newWName').value.trim();
+  var pn = document.getElementById('newWPin').value.trim();
+  var tb = document.getElementById('newWTbls').value.trim() || "1-100";
+  if (!nm || pn.length < 4) { alert("እባክዎ የአስተናጋጁን ስም እና ባለ 4 አሃዝ PIN ያስገቡ!"); return; }
+  waitersList.push({ name: nm, pin: pn, tables: tb });
+  document.getElementById('newWName').value = "";
+  document.getElementById('newWPin').value = "";
+  document.getElementById('newWTbls').value = "";
+  renderWaitersUI();
+}
+
+function applyNewLicenseKey() {
+  var t = setI18n[curSetLg] || setI18n['am'];
+  var raw = document.getElementById('setNewKeyIn').value.trim();
+  var parts = raw.split('-');
+  if (parts.length !== 3 || !devId) { alert(t.keyBad); return; }
+  var baseCode = ((devId * devId) % 899999) + 100000;
+  var days = parseInt(parts[1], 10);
+  var dayCheck = ((devId + days) * 7) % 899 + 100;
+
+  if (!isNaN(days) && parts[0] === String(baseCode) && parts[2] === String(dayCheck) && days > 0) {
+    var curExp = Math.max(expTime, Date.now());
+    expTime = curExp + (days * 24 * 60 * 60 * 1000);
+    localStorage.setItem('sys_exp_time', String(expTime));
+    document.getElementById('setExpDate').innerText = new Date(expTime).toLocaleDateString();
+    document.getElementById('setNewKeyIn').value = "";
+    if (isDbReady()) {
+      fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/security.json", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeKey: raw, expTime: expTime, suspended: false })
+      }).catch(function() {});
+    }
+    alert(t.keyOk.replace("{d}", days));
+  } else {
+    alert(t.keyBad);
+  }
+}
+
+function saveAllSettings() {
+  var t = setI18n[curSetLg] || setI18n['am'];
+  var n = document.getElementById('setBizName').value.trim();
+  var cbe = document.getElementById('setCbe').value.trim();
+  var tb = document.getElementById('setTb').value.trim();
+  var oth = document.getElementById('setOth').value.trim();
+
+  var op = document.getElementById('setOwnerPin').value.trim();
+  var cp = document.getElementById('setCashierPin').value.trim();
+  var wp = document.getElementById('setWaiterPin').value.trim() || "3333";
+  var kp = document.getElementById('setKitchenPin').value.trim() || "4444";
+  var taxIdx = document.getElementById('setTaxIdx').value;
+
+  if (!n) { alert("እባክዎ የድርጅቱን ስም ያስገቡ!"); return; }
+  if (op.length < 4 || cp.length < 4 || wp.length < 4 || kp.length < 4) {
+    alert(t.errPinLen); return;
+  }
+  if (op === cp || op === kp || cp === kp) {
+    alert(t.errDupPin); return;
+  }
+
+  var tcVal = Math.min(100, Math.max(1, parseInt(document.getElementById('setTblCount').value, 10) || 12));
+  var rmcVal = Math.min(100, Math.max(1, parseInt(document.getElementById('setRoomCount').value, 10) || 10));
+
+  var newBanks = { cbe: cbe, tb: tb, oth: oth };
+  var newPins = { owner: op, cashier: cp, waiter: wp, kitchen: kp };
+  var newWCfg = { mode: document.getElementById('setWaiterMode').value };
+
+  localStorage.setItem('sys_biz_name', n);
+  localStorage.setItem('tc', String(tcVal));
+  localStorage.setItem('rmc', String(rmcVal));
+  localStorage.setItem('sys_tax_idx', taxIdx);
+  localStorage.setItem('sys_banks', JSON.stringify(newBanks));
+  localStorage.setItem('sys_pins', JSON.stringify(newPins));
+  localStorage.setItem('sys_waiter_cfg', JSON.stringify(newWCfg));
+  localStorage.setItem('sys_waiters_list', JSON.stringify(waitersList));
+
+  if (isDbReady()) {
+    fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + ".json", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        info: { name: n, type: bizType, banks: newBanks, waiterCfg: newWCfg, waiters: waitersList, tablesCount: tcVal, roomsCount: rmcVal },
+        security: { pins: newPins }
+      })
+    }).catch(function() {});
+  }
+
+  alert(t.savedOk);
+  goBackHome();
+}
+
+function goBackHome() {
+  window.location.href = (bizType === 'hotel' || bizType === 'univ') ? 'hotel.html' : 'shop.html';
+}
+
+changeSetLang();
+</script>
+</body>
+</html>

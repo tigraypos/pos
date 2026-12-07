@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tigray POS - Hotel & Cafe</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="qr.js"></script>
+</head>
+<body>
+
+<!-- 1. Suspended Screen -->
+<div id="suspendScreen" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:#0f172a;color:#fff;z-index:10000;flex-direction:column;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;text-align:center;">
+  <h1 style="font-size:42px;margin:0;">⛔</h1>
+  <h2 id="susTitle" style="color:#ef4444;">አገልግሎትዎ ተቋርጧል (Suspended)</h2>
+  <p id="susSub" style="color:#cbd5e1;max-width:340px;font-size:14px;">የሲስተሙ ክፍያ ስላልተፈጸመ ወይም በአስተዳዳሪው ስለተዘጋ አገልግሎቱ ቆሟል። እባክዎ ባለሙያውን ያነጋግሩ።</p>
+</div>
+
+<!-- 2. PIN Login Screen -->
+<div id="pinScreen" style="display:flex;position:fixed;top:0;left:0;width:100%;height:100%;background:#1e293b;color:#fff;z-index:9997;flex-direction:column;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;text-align:center;">
+  <div style="position:absolute;top:14px;right:14px;">
+    <select id="pinLgSel" onchange="document.getElementById('lg').value=this.value;sLg();" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;padding:6px 10px;font-size:13px;">
+      <option value="ti">ትግርኛ</option>
+      <option value="am" selected>አማርኛ</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+  <h2 id="pinBizTitle" style="margin-bottom:5px;color:#38bdf8;">🍽️ Hotel POS Login</h2>
+  <p id="pinSubTxt" style="color:#cbd5e1;font-size:13px;">የግል የይለፍ ቁጥርዎን (PIN) ያስገቡ፦</p>
+  <div style="position:relative;width:220px;margin:12px 0;">
+    <input type="password" id="staffPinIn" inputmode="numeric" maxlength="6" placeholder="****"
+           onkeyup="if(event.key==='Enter')loginWithPin()"
+           style="width:100%;padding:14px 40px 14px 14px;font-size:22px;text-align:center;letter-spacing:6px;border-radius:8px;box-sizing:border-box;">
+    <button type="button" onclick="togglePinView()" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);background:transparent;color:#0f172a;font-size:18px;cursor:pointer;border:none;">👁️</button>
+  </div>
+  <button type="button" id="pinLoginBtn" onclick="loginWithPin()" class="bg" style="width:220px;padding:12px;font-size:16px;">🔑 ግባ (Login)</button>
+  <p id="pinErr" style="color:#f87171;margin-top:10px;font-size:13px;"></p>
+  <div style="position:absolute;bottom:15px;font-size:12px;color:#64748b;">⚡ Developed by <b>Robel</b></div>
+</div>
+
+<!-- 3. Header -->
+<div class="hdr">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+    <b id="ti">🍽️ ሆቴል POS</b>
+    <div style="display:flex;align-items:center;gap:5px;">
+      <span id="roleBadge" style="background:#38bdf8;color:#0f172a;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:bold;">👤 Staff</span>
+      <button type="button" id="logoutBtn" class="br" style="padding:4px 8px;" onclick="logoutStaff()">🔒 ቀይር</button>
+    </div>
+  </div>
+  <div class="row">
+    <select id="lg" onchange="document.getElementById('pinLgSel').value=this.value;sLg();">
+      <option value="ti">ትግርኛ</option>
+      <option value="am" selected>አማርኛ</option>
+      <option value="en">English</option>
+    </select>
+    <button type="button" id="navTblBtn" class="bg" onclick="sh('hB')">🍽️ ጠረጴዛ</button>
+    <button type="button" id="navKitBtn" class="bo" onclick="sh('kB')">🍳 ኩሽና</button>
+    <button type="button" id="navRmBtn" class="bp" onclick="sh('rmB')">🛏️ ክፍሎች</button>
+  <button type="button" id="txB" class="by owner-only" onclick="cTx()">Tax: 0%</button>  
+    <button type="button" id="qrB" class="b-gry owner-only" onclick="sh('qB')">📱 QR</button>
+    <button type="button" id="mgB" class="bp owner-only" onclick="sh('mB')">➕ ዕቃ/ምግብ</button>
+    <button type="button" id="rpB" class="bb owner-only" onclick="sh('rB')">📊 ሪፖርት</button>
+  </div>
+</div>
+
+<!-- 4. Active Orders & Alerts -->
+<div id="msg"></div>
+<div id="quickOrdersBar" style="display:none;background:#1e293b;color:#fff;padding:8px 10px;border-radius:10px;margin-bottom:8px;font-size:12px;">
+  <div id="quickOrdTitle" style="font-weight:bold;color:#38bdf8;margin-bottom:5px;">🔔 ንቁ ትዕዛዞች (ለመክፈት ቁጥሩን ይንኩ)፦</div>
+  <div id="quickOrderChips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+</div>
+<div id="waiterAlertBox" style="display:none;background:#fffbeb;border:2px solid #f59e0b;color:#92400e;padding:10px;border-radius:10px;margin-bottom:8px;font-size:13px;"></div>
+<div id="hotelAlertBanner" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;padding:8px;border-radius:8px;margin-bottom:8px;font-size:12px;font-weight:bold;"></div>
+
+<!-- 5. Tables View (hB) -->
+<!-- 5. Tables View (hB) -->
+<div id="hB">
+  <div class="owner-only" style="display:none;background:#fff;padding:8px 12px;border-radius:10px;margin-bottom:8px;border:1px solid #cbd5e1;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:6px;">
+      <b id="lblTblCtrl" style="font-size:13px;">🍽️ ጠረጴዛ: <span id="tblCntDisp" style="color:#0284c7;">12</span></b>
+      <button type="button" class="br" style="padding:4px 10px;" onclick="chgTblCnt(-1)">➖</button>
+      <button type="button" class="bg" style="padding:4px 10px;" onclick="chgTblCnt(1)">➕</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:4px;">
+      <b style="font-size:12px;">🧾 Tax:</b>
+      <select id="quickTaxSel" onchange="setQuickTax(this.value)" style="padding:4px 6px;font-size:12px;background:#f8fafc;color:#0f172a;border:1px solid #94a3b8;">
+        <option value="0">0% (No Tax)</option>
+        <option value="1">2% TOT</option>
+        <option value="2">15% VAT</option>
+      </select>
+    </div>
+  </div>
+  <div class="grid" id="tbls"></div>
+</div>
+<!-- 8. Room Form (rmFormBox) -->
+<div id="rmFormBox" class="box">
+  <button type="button" class="by" style="float:right" onclick="sh('rmB')">❌</button>
+  <h3 id="rmFormTitle" style="margin-top:0;">🛏️ ክፍል 1</h3>
+  <div id="rmOccupiedInfo" style="display:none;background:#fef2f2;border:1px solid #ef4444;padding:10px;border-radius:8px;margin-bottom:10px;">
+    <div id="rmGuestDetails" style="font-size:13px;color:#7f1d1d;margin-bottom:8px;"></div>
+    <button type="button" id="chkOutBtn" class="bg cashier-plus" style="width:100%;padding:10px;" onclick="checkoutRoom()">💰 ክፍሉን ዝጋና ሂሳብ ተቀበል (Check-out)</button>
+  </div>
+  <div id="rmBookForm">
+    <input type="text" id="gNameIn" class="inp" placeholder="የእንግዳው ሙሉ ስም (Guest Name)">
+    <input type="tel" id="gPhoneIn" class="inp" placeholder="ስልክ ቁጥር (09...)">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      <input type="number" id="gPriceIn" class="inp" placeholder="የአንድ ሌሊት ዋጋ (ETB)">
+      <input type="number" id="gNightsIn" class="inp" value="1" min="1" placeholder="የቀን ብዛት (Nights)">
+    </div>
+    <label id="lblOutDate" for="gOutDateIn" style="font-size:12px;">📅 የሚለቅበት ቀን (Check-out Date):</label>
+    <input type="date" id="gOutDateIn" class="inp">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+      <div>
+        <label id="lblPayWhen" style="font-size:11px;font-weight:bold;">⏱️ የክፍያ ጊዜ:</label>
+        <select id="gPayWhenIn" class="inp" style="margin:2px 0;padding:8px;">
+          <option value="checkout" id="optPayOut">⏳ ሲወጣ ይከፍላል</option>
+          <option value="checkin" id="optPayIn">✅ አሁን (ሲገባ) ከፍሏል</option>
+        </select>
+      </div>
+      <div>
+        <label id="lblRmPayMode" style="font-size:11px;font-weight:bold;">💳 የክፍያ ዘዴ:</label>
+        <select id="gPayModeIn" class="inp" style="margin:2px 0;padding:8px;">
+          <option value="cash" id="optRmCash">💵 በካሽ (Cash)</option>
+          <option value="bank" id="optRmBank">🏦 በባንክ / Telebirr</option>
+        </select>
+      </div>
+    </div>
+    <button type="button" id="chkInBtn" class="bg" style="width:100%;padding:11px;" onclick="bookRoom()">✅ ክፍሉን አስይዝ (Check-in)</button>
+  </div>
+</div>
+<!-- 9. Order View (oB) -->
+<div id="oB" class="box">
+  <button type="button" class="by" style="float:right" onclick="sh('hB')">❌</button>
+  <h3 id="tTi" style="margin:0">ጠረጴዛ</h3>
+  <div id="ordCodeBadge" style="background:#fef3c7;color:#92400e;padding:6px;border-radius:6px;margin-top:6px;font-size:12px;font-weight:bold;display:none;"></div>
+  <div id="kitchenStatusBadge" style="background:#e0f2fe;color:#0369a1;padding:6px;border-radius:6px;margin-top:6px;font-size:12px;font-weight:bold;display:none;"></div>
+  <div id="payInfoBox" style="background:#e0f2fe;color:#0369a1;padding:8px;border-radius:6px;margin-top:6px;font-size:12px;display:none;"></div>
+
+  <div id="smsVerifyBox" style="display:none;background:#fffbeb;border:2px solid #f59e0b;padding:10px;border-radius:8px;margin-top:6px;">
+    <div id="smsBoxTitle" style="font-size:12px;font-weight:bold;color:#92400e;margin-bottom:4px;">📩 ደንበኛው የላከው የክፍያ SMS፦</div>
+    <div id="custSentSmsView" style="background:#fff;padding:8px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px;color:#0f172a;margin-bottom:8px;white-space:pre-wrap;"></div>
+    <button type="button" id="approvePayBtn" class="bg" style="width:100%;padding:9px;margin-bottom:8px;" onclick="approveBankPayment()">✅ ክፍያው ደርሷል — አጽድቅና ወደ ኩሽና ላክ</button>
+    <small id="smsPasteHint" style="font-weight:bold;color:#0f172a;">📋 የድርጅቱ ስልክ ላይ የገባውን SMS ለጥፈህ ለማነጻጸር (Optional)፦</small>
+    <input type="text" id="smsPasteIn" class="inp" placeholder="የባንክ SMS እዚህ ለጥፍ..." oninput="verifyPastedSms()" style="margin:4px 0;padding:7px;font-size:12px;">
+    <div id="smsVerifyResult" style="font-size:12px;font-weight:bold;"></div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:8px;margin-top:8px;background:#f1f5f9;padding:6px 10px;border-radius:8px;flex-wrap:wrap;">
+    <b id="qtyLbl" style="font-size:13px;">🔢 ብዛት (Qty):</b>
+    <input type="number" id="hotelQtyIn" value="1" min="1" style="width:70px;text-align:center;border:1px solid #0284c7;font-size:15px;padding:5px;">
+    <button type="button" id="kitTktBtn" class="bo" style="padding:6px 10px;font-size:12px;" onclick="printKitchenTicket(cId)">🖨️ የኩሽና ቲኬት አትም</button>
+  </div>
+
+  <div class="mg" id="mGr"></div>
+
+  <div class="bill">
+    <ul id="lst" style="padding-left:18px;margin:4px 0"></ul><hr>
+    <div><span id="lS">ድምር</span>: <b id="sV">0</b></div>
+    <div id="vR"><span id="tL">Tax 15%</span>: <b id="vV">0</b></div>
+    <div style="margin:4px 0">
+      <span id="lDisc">🏷️ ቅናሽ (Discount)</span>:
+      <input type="number" id="discIn" value="0" min="0" oninput="clc()" style="width:70px;border:1px solid #999">
+    </div>
+    <div style="margin:4px 0">
+      <span id="lTp">ቲፕ (Tip)</span>:
+      <input type="number" id="tpIn" value="0" min="0" oninput="clc()" style="width:70px;border:1px solid #999">
+      <span id="tpLockBadge" style="font-size:11px;color:#16a34a;font-weight:bold;display:none;">🔒 ከደንበኛ የተመዘገበ</span>
+    </div>
+    <div style="margin:4px 0">
+      <span id="lPayMode">💳 አከፋፈል</span>:
+      <select id="tblPayMode" style="padding:4px;border:1px solid #999;background:#fff;color:#000;">
+        <option value="cash" id="optTblCash">💵 በካሽ (Cash)</option>
+        <option value="bank" id="optTblBank">🏦 በባንክ / Telebirr</option>
+      </select>
+    </div>
+    <h4 style="margin:4px 0"><span id="lT">ጠቅላላ</span>: <span id="tV" style="color:#16a34a">0</span> ETB</h4>
+    <div style="background:#fff;padding:6px;border-radius:5px;border:1px solid #cbd5e1;margin-top:6px;font-size:12px;">
+      <span id="lPaidCash">💵 የተቀበሉት ብር:</span> <input type="number" id="paidCashIn" placeholder="0" oninput="calcChange()" style="width:75px;border:1px solid #999">
+      | <span id="lChange">መልስ (Change):</span> <b id="changeOut" style="color:#0284c7;">0 ETB</b>
+    </div>
+  </div>
+
+  <button type="button" id="pB" class="bg cashier-plus" style="width:100%;padding:10px" onclick="pay()">💰 ተከፍሏል (ደረሰኝ)</button>
+</div>
+
+<!-- 10. Receipt View (cB) -->
+<div id="cB" class="box">
+  <div class="rec" id="rC"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+    <button type="button" id="prtRecBtn" class="bb" style="padding:10px" onclick="printReceipt()">🖨️ አትም (Print)</button>
+    <button type="button" id="shrRecBtn" class="bo" style="padding:10px" onclick="shareReceipt()">📤 ደረሰኝ ላክ</button>
+  </div>
+  <button type="button" id="doneRecBtn" class="bg" style="width:100%;padding:10px" onclick="sh('hB')">✅ ጨርስ</button>
+</div>
+
+<!-- 11. Menu Management (mB) -->
+<div id="mB" class="box">
+  <button type="button" class="by" style="float:right" onclick="sh('hB')">❌</button>
+  <h3 id="mTi" style="margin:0">➕ አዲስ ምግብ / መጠጥ</h3>
+  <input type="text" id="fN" class="inp" placeholder="ስም (Name)">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+    <input type="number" id="fP" class="inp" placeholder="ዋጋ (Price)">
+    <input type="number" id="fStk" class="inp" placeholder="ብዛት (Stock - ካለው)">
+  </div>
+  <button type="button" id="sFB" class="bg" style="width:100%;padding:10px" onclick="aFd()">💾 መዝግብ</button>
+  <ul id="mL" style="padding:0;list-style:none;margin-top:8px"></ul>
+</div>
+
+<!-- 12. Reports (rB) -->
+<div id="rB" class="box">
+  <button type="button" class="by" style="float:right" onclick="sh('hB')">❌</button>
+  <h3 id="rTi" style="margin:0">📊 ሪፖርት</h3>
+  <p><span id="rCL">ዛሬ የተስተናገዱ</span>: <b id="rCn">0</b> | <span id="rTpL">ቲፕ</span>: <b id="rTp" style="color:#0284c7">0</b></p>
+  <h3><span id="rTL">የዛሬ ገቢ</span>: <span id="rTo" style="color:#16a34a">0</span></h3>
+  <p style="font-size:13px;background:#f8fafc;padding:8px;border-radius:8px;border:1px solid #cbd5e1;">
+    <span id="rCashLbl">💵 በካሽ (Cash):</span> <b id="rCashTot" style="color:#16a34a;">0 ETB</b> | <span id="rBankLbl">🏦 በባንክ/Telebirr:</span> <b id="rBankTot" style="color:#0284c7;">0 ETB</b>
+  </p>
+  <ul id="rL" style="padding-left:18px;font-size:13px"></ul>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
+    <button type="button" id="shrRepBtn" class="bb" style="padding:10px" onclick="shareDailyReport()">📤 ሪፖርት ላክ (Share)</button>
+    <button type="button" id="rsB" class="bg" style="padding:10px" onclick="rst()">💾 ቀኑን ዝጋ</button>
+  </div>
+
+  <hr>
+  <h4 id="topSellTitle" style="color:#0284c7;margin-bottom:5px;">🏆 በብዛት የተሸጡ (Top Selling)</h4>
+  <ul id="topItemsList" style="padding-left:18px;font-size:12px;color:#0f172a;"></ul>
+
+  <hr>
+  <h4 id="auditTitle" style="color:#dc2626;margin-bottom:5px;">🚨 የተሰረዙ ትዕዛዞች (Anti-Theft Log)</h4>
+  <ul id="auditList" style="font-size:12px;color:#b91c1c;background:#fef2f2;padding:8px 8px 8px 24px;border-radius:6px;"></ul>
+
+  <hr>
+  <h4 id="hTi">📅 ያለፉ ቀናት ታሪክ (History)</h4>
+  <p><span id="gLb">ጠቅላላ የተጠራቀመ ገቢ</span>: <b id="gTot" style="color:#1e293b">0</b></p>
+  <ul id="hList" style="padding-left:18px;font-size:13px;color:#475569"></ul>
+
+  <div style="margin-top:12px;text-align:center;">
+    <button type="button" id="settingsNavBtn" class="by" style="width:100%;padding:9px;" onclick="window.location.href='settings.html'">⚙️ የድርጅት እና PIN ቅንብር (Settings)</button>
+  </div>
+</div>
+
+<!-- 13. QR Menu (qB) -->
+<div id="qB" class="box" style="text-align:center;">
+  <button type="button" class="by" style="float:right" onclick="sh('hB')">❌</button>
+  <h3 id="qTi" style="margin:0">📱 የደንበኞች QR Menu</h3>
+  <div id="qTblBox" style="margin:10px 0;">
+    <label id="qSelLbl" for="qTblSel">ጠረጴዛ ይምረጡ (Select Table): </label>
+    <select id="qTblSel" onchange="drQ()"></select>
+  </div>
+  <div style="margin:10px 0;">
+    <canvas id="qrCanvas" style="border:4px solid #1e293b;border-radius:8px;padding:5px;background:#fff;max-width:100%;box-sizing:border-box;"></canvas>
+  </div>
+  <p id="qText" style="font-size:12px;background:#f8fafc;padding:10px;border-radius:6px;text-align:center;font-weight:bold;"></p>
+</div>
+
+<div style="text-align:center;margin-top:20px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
+
+<script src="app.js"></script>
+</body>
+</html>

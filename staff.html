@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tigray POS - Staff Join</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { background: #0f172a; margin: 0; padding: 12px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; }
+    .card { max-width: 400px; margin: 40px auto; background: #1e293b; border: 1px solid #334155; padding: 22px; border-radius: 16px; box-shadow: 0 8px 25px rgba(0,0,0,0.35); text-align: center; }
+    input { width: 100%; padding: 12px; margin: 8px 0 14px 0; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 18px; text-align: center; letter-spacing: 3px; }
+    button { width: 100%; padding: 12px; font-size: 15px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    .bg { background: #16a34a; color: #fff; }
+    .by { background: #475569; color: #fff; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2 style="color:#38bdf8;margin-top:0;">🧑‍🍳 የሰራተኞች መግቢያ (Staff Join)</h2>
+  <p style="color:#cbd5e1;font-size:13px;">ከድርጅቱ ባለቤት ያገኙትን ባለ 5 አሃዝ <b>Staff Join ID (Device ID)</b> ያስገቡ፦</p>
+
+  <input type="number" id="joinDevIdIn" inputmode="numeric" placeholder="ለምሳሌ: 54321" onkeyup="if(event.key==='Enter')joinStore()">
+  <button type="button" id="btnJoin" class="bg" onclick="joinStore()">🔗 ከድርጅቱ ጋር ተገናኝ (Connect)</button>
+  <button type="button" class="by" onclick="window.location.href='index.html'">⬅️ ወደ ዋናው መግቢያ ተመለስ</button>
+
+  <p id="joinMsg" style="color:#f87171;margin-top:12px;font-size:13px;"></p>
+  <div style="margin-top:18px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
+</div>
+
+<script>
+// ⚠️ የራስህን ትክክለኛ የ Firebase URL እዚህ አስገባ፦
+
+var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
+
+function isDbReady() {
+  return DB_URL.indexOf("YOUR-PROJECT") === -1 && DB_URL.startsWith("https://");
+}
+
+function setMsg(txt, isErr) {
+  var el = document.getElementById("joinMsg");
+  if (!el) return;
+  el.style.color = isErr ? "#f87171" : "#4ade80";
+  el.innerText = txt;
+}
+
+function joinStore() {
+  var devId = (document.getElementById("joinDevIdIn").value || "").trim();
+  if (!devId || devId.length < 4) {
+    setMsg("❌ እባክዎ ትክክለኛ የድርጅት መለያ ቁጥር (Device ID) ያስገቡ!", true);
+    return;
+  }
+  if (!isDbReady()) {
+    setMsg("⚠️ የሲስተሙ DB_URL አልተሞላም!", true);
+    return;
+  }
+
+  var btn = document.getElementById("btnJoin");
+  btn.disabled = true;
+  btn.innerText = "⏳ በመፈለግ ላይ...";
+  setMsg("");
+
+  var bizId = "biz_" + devId;
+  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + ".json")
+    .then(function (r) { return r.json(); })
+    .then(function (store) {
+      btn.disabled = false;
+      btn.innerText = "🔗 ከድርጅቱ ጋር ተገናኝ (Connect)";
+
+      if (!store || !store.info) {
+        setMsg("❌ በዚህ መለያ ቁጥር የተመዘገበ ድርጅት አልተገኘም!", true);
+        return;
+      }
+
+      var sec = store.security || {};
+      if (sec.suspended === true) {
+        setMsg("⛔ ይህ ድርጅት ታግዷል (Suspended)!", true);
+        return;
+      }
+      if (!sec.expTime || sec.expTime <= Date.now()) {
+        setMsg("⏳ የድርጅቱ የአገልግሎት ጊዜ አብቅቷል!", true);
+        return;
+      }
+
+      var info = store.info;
+      localStorage.setItem("sys_dev_id", devId);
+      localStorage.setItem("sys_biz_id", bizId);
+      localStorage.setItem("sys_biz_name", info.name || "Tigray POS");
+      localStorage.setItem("sys_biz_type", info.type || "hotel");
+      localStorage.setItem("sys_exp_time", String(sec.expTime));
+
+      if (info.banks) localStorage.setItem("sys_banks", JSON.stringify(info.banks));
+      if (sec.pins) localStorage.setItem("sys_pins", JSON.stringify(sec.pins));
+      if (info.waiterCfg) localStorage.setItem("sys_waiter_cfg", JSON.stringify(info.waiterCfg));
+      if (Array.isArray(info.waiters)) localStorage.setItem("sys_waiters_list", JSON.stringify(info.waiters));
+      if (info.tablesCount) localStorage.setItem("tc", String(info.tablesCount));
+      if (info.roomsCount) localStorage.setItem("rmc", String(info.roomsCount));
+      if (Array.isArray(info.items) && info.items.length > 0) {
+        if (info.type === "hotel" || info.type === "univ") {
+          localStorage.setItem("hm", JSON.stringify(info.items));
+        } else {
+          var mappedProds = info.items.map(function (it) {
+            return { name: it.am || it.en || it.ti, cost: 0, price: it.p || 0, qty: it.stk || 0, exp: "" };
+          });
+          localStorage.setItem((info.type || "shop") + "_prods", JSON.stringify(mappedProds));
+        }
+      }
+
+      setMsg("✅ ተገናኝቷል! ወደ " + info.name + " በመግባት ላይ...", false);
+      setTimeout(function () {
+        window.location.href = (info.type === "hotel" || info.type === "univ") ? "hotel.html" : "shop.html";
+      }, 800);
+    })
+    .catch(function () {
+      btn.disabled = false;
+      btn.innerText = "🔗 ከድርጅቱ ጋር ተገናኝ (Connect)";
+      setMsg("❌ የኢንተርኔት ግንኙነት የለም! እባክዎ ዳታ ወይም Wi-Fi ያብሩ።", true);
+    });
+}
+</script>
+</body>
+</html>

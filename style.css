@@ -1,0 +1,195 @@
+* { 
+  box-sizing: border-box; 
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #f1f5f9;
+  color: #1e293b;
+  margin: 0;
+  padding: 12px;
+  line-height: 1.4;
+}
+
+/* =========================================
+   የራስጌ መቆጣጠሪያ (Header)
+   ========================================= */
+.hdr {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #fff;
+  padding: 14px;
+  border-radius: 14px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+}
+.row {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* =========================================
+   ቁልፎች እና መምረጫዎች (Buttons & Inputs)
+   ========================================= */
+select, button, input {
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: none;
+  font-weight: 600;
+  font-size: 13px;
+  transition: transform 0.1s ease, opacity 0.2s ease;
+}
+button:active { transform: scale(0.97); }
+select {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+}
+
+.bg { background: #16a34a; color: #fff; cursor: pointer; box-shadow: 0 2px 5px rgba(22, 163, 74, 0.25); }
+.bp { background: #7c3aed; color: #fff; cursor: pointer; box-shadow: 0 2px 5px rgba(124, 58, 237, 0.25); }
+.bo { background: #f59e0b; color: #fff; cursor: pointer; box-shadow: 0 2px 5px rgba(245, 158, 11, 0.25); }
+.bb { background: #0284c7; color: #fff; cursor: pointer; box-shadow: 0 2px 5px rgba(2, 132, 199, 0.25); }
+.by, .b-gry { background: #475569; color: #fff; cursor: pointer; }
+.br { background: #ef4444; color: #fff; padding: 5px 9px; cursor: pointer; }
+
+/* =========================================
+   የስራ ሚና መደበቂያ (Role-based Visibility)
+   ========================================= */
+.owner-only { display: none; } /* JS applyRoleUI() ሲጠራ ይታያል */
+.cashier-plus { display: none; }
+
+/* =========================================
+   የጠረጴዛዎች ካርድ (Table Cards)
+   ========================================= */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.card {
+  padding: 18px 6px;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  transition: transform 0.15s ease;
+}
+.card:active { transform: scale(0.96); }
+.free {
+  background: #f0fdf4;
+  border: 2px solid #22c55e;
+  color: #15803d;
+}
+.occ {
+  background: #fef2f2;
+  border: 2px solid #ef4444;
+  color: #b91c1c;
+}
+
+/* =========================================
+   ዋና ሳጥኖች (Content Boxes)
+   ========================================= */
+.box {
+  display: none;
+  background: #ffffff;
+  padding: 16px;
+  border-radius: 14px;
+  margin-top: 10px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e2e8f0;
+}
+
+/* =========================================
+   የምግብ እና የዕቃ መምረጫ ቁልፎች (Menu Grid)
+   ========================================= */
+.mg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.mb {
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  text-align: left;
+  padding: 11px;
+  cursor: pointer;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+.mb:active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+}
+
+/* =========================================
+   የሂሳብ እና ደረሰኝ ሳጥን (Bill & Receipt)
+   ========================================= */
+.bill, .rec {
+  background: #f8fafc;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1.5px dashed #94a3b8;
+  margin: 10px 0;
+}
+.rec {
+  font-family: "Courier New", Courier, monospace;
+  background: #fff;
+}
+
+.inp {
+  width: 100%;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 5px 0 10px 0;
+  background: #fff;
+  color: #0f172a;
+}
+.inp:focus {
+  outline: none;
+  border-color: #0284c7;
+}
+
+/* =========================================
+   የማሳወቂያ መልእክት (Message Box)
+   ========================================= */
+#msg {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  padding: 10px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  display: none;
+  text-align: center;
+  font-weight: bold;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+/* =========================================
+   ለስልክ ስክሪን ማስተካከያ (Mobile Responsiveness)
+   ========================================= */
+@media (max-width: 480px) {
+  body { padding: 8px; }
+  .hdr { padding: 10px; }
+  .grid { 
+    grid-template-columns: repeat(2, 1fr); /* በስልክ ላይ 2 አምድ */
+    gap: 8px; 
+  }
+  .mg { 
+    grid-template-columns: 1fr; /* የምግብ ቁልፎች በስልክ ላይ 1 አምድ */
+  }
+  .card { padding: 14px 4px; font-size: 14px; }
+  .row button, .row select { 
+    flex: 1 1 auto; 
+    font-size: 12px; 
+    padding: 8px 6px;
+  }
+  .box { padding: 12px; }
+}

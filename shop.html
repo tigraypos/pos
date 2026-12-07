@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tigray POS - Store & Pharmacy</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="qr.js"></script>
+</head>
+<body>
+
+<div id="suspendScreen" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:#0f172a;color:#fff;z-index:10000;flex-direction:column;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;text-align:center;">
+  <h1 style="font-size:42px;margin:0;">⛔</h1>
+  <h2 style="color:#ef4444;">አገልግሎትዎ ተቋርጧል (Suspended)</h2>
+  <p style="color:#cbd5e1;max-width:340px;font-size:14px;">የሲስተሙ ክፍያ ስላልተፈጸመ ወይም በአስተዳዳሪው ስለተዘጋ አገልግሎቱ ቆሟል። እባክዎ ባለሙያውን ያነጋግሩ።</p>
+</div>
+
+<div id="pinScreen" style="display:flex;position:fixed;top:0;left:0;width:100%;height:100%;background:#1e293b;color:#fff;z-index:9997;flex-direction:column;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;text-align:center;">
+  <div style="position:absolute;top:14px;right:14px;">
+    <select id="pinLgSel" onchange="document.getElementById('lg').value=this.value;sLg();" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;padding:6px 10px;font-size:13px;">
+      <option value="ti">ትግርኛ</option>
+      <option value="am" selected>አማርኛ</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+  <h2 id="pinBizTitle" style="margin-bottom:5px;color:#38bdf8;">🛒 Tigray POS Login</h2>
+  <p id="pinSubTxt" style="color:#cbd5e1;font-size:14px;">የግል የይለፍ ቁጥርዎን (PIN) ያስገቡ፦</p>
+  <div style="position:relative;width:220px;margin:15px 0;">
+    <input type="password" id="staffPinIn" inputmode="numeric" maxlength="6" placeholder="****" onkeyup="if(event.key==='Enter')loginWithPin()" style="width:100%;padding:14px 40px 14px 14px;font-size:22px;text-align:center;letter-spacing:6px;border-radius:8px;box-sizing:border-box;">
+    <button type="button" onclick="togglePinView()" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);background:transparent;color:#0f172a;font-size:18px;cursor:pointer;border:none;">👁️</button>
+  </div>
+  <button type="button" id="pinLoginBtn" onclick="loginWithPin()" class="bg" style="width:220px;padding:12px;font-size:16px;">🔑 ግባ (Login)</button>
+  <p id="pinErr" style="color:#f87171;margin-top:10px;font-size:13px;"></p>
+  <div style="position:absolute;bottom:15px;font-size:12px;color:#64748b;">⚡ Developed by <b>Robel</b></div>
+</div>
+
+<div class="hdr">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+    <b id="ti">🛒 Tigray POS</b>
+    <div style="display:flex;align-items:center;gap:5px;">
+      <span id="roleBadge" style="background:#38bdf8;color:#0f172a;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:bold;">👑 Owner</span>
+      <button type="button" id="logoutBtn" class="br" style="padding:4px 8px;" onclick="logoutStaff()">🔒 ቀይር</button>
+    </div>
+  </div>
+  <div class="row">
+    <select id="lg" onchange="document.getElementById('pinLgSel').value=this.value;sLg();">
+      <option value="ti">ትግርኛ</option>
+      <option value="am" selected>አማርኛ</option>
+      <option value="en">English</option>
+    </select>
+    <button type="button" id="btnSell" class="bg" onclick="sh('sellBox')">🛒 ሽያጭ</button>
+    <button type="button" id="btnInv" class="bp owner-only" onclick="sh('invBox')">📦 መጋዘን</button>
+    <button type="button" id="btnCred" class="bo" onclick="sh('credBox')">📒 ዱቤ</button>
+    <button type="button" id="btnRep" class="bb owner-only" onclick="sh('repBox')">📊 ሪፖርት</button>
+    <button type="button" class="b-gry" onclick="sh('qrBox')">📱 QR</button>
+  </div>
+</div>
+
+<div id="msg"></div>
+
+<!-- ================= SELL BOX ================= -->
+<div id="sellBox" class="box" style="display:block;">
+  <input type="text" id="srchIn" class="inp" placeholder="🔍 ይፈልጉ..." oninput="drShopGrid()" style="padding:10px;font-size:14px;border:2px solid #0284c7;">
+  <div id="alertBanner" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;padding:8px;border-radius:6px;margin-bottom:8px;font-size:12px;"></div>
+  
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;background:#f1f5f9;padding:6px 10px;border-radius:8px;">
+    <b id="lblQty" style="font-size:13px;">🔢 ብዛት (Qty):</b>
+    <input type="number" id="shopQtyIn" value="1" min="1" style="width:70px;text-align:center;border:1px solid #0284c7;font-size:15px;padding:5px;background:#fff;">
+    <small id="lblQtyHint" style="color:#64748b;">(ብዛት ጽፈው ከታች ያለውን ዕቃ ይንኩ)</small>
+  </div>
+
+  <div class="mg" id="shopGrid"></div>
+  <div class="bill">
+    <h4 id="lblCart" style="margin:0 0 5px 0;">🧾 የደንበኛ ቅርጫት (Cart)</h4>
+    <ul id="cartLst" style="padding-left:18px;margin:4px 0"></ul><hr>
+    <div style="margin:4px 0;">
+      <span id="lblDisc">🏷️ ቅናሽ (Discount - Owner PIN): </span>
+      <input type="number" id="shopDiscIn" value="0" min="0" readonly onclick="unlockShopDiscount()" oninput="drCart()" style="width:65px;border:1px solid #999;background:#f1f5f9;">
+    </div>
+    <div style="margin:5px 0;">
+      <label id="lblPayMode" for="payMode" style="font-size:12px;">💳 አከፋፈል: </label>
+      <select id="payMode" onchange="toggleCreditInput()" style="background:#fff;color:#000;border:1px solid #999;padding:4px;">
+        <option value="cash" id="optCash">💵 በካሽ (Cash)</option>
+        <option value="bank" id="optBank">🏦 በባንክ / Telebirr</option>
+        <option value="credit" id="optCred">📒 በዱቤ (Credit)</option>
+      </select>
+    </div>
+    <div id="credInputs" style="display:none;background:#fffbeb;padding:8px;border:1px solid #f59e0b;border-radius:6px;margin:5px 0;">
+      <input type="text" id="credName" class="inp" placeholder="የደንበኛ ሙሉ ስም (Customer Name)">
+      <input type="tel" id="credPhone" class="inp" placeholder="ስልክ ቁጥር (09...)">
+    </div>
+    <h3 style="margin:5px 0;"><span id="lblTot">ጠቅላላ</span>: <span id="totV" style="color:#16a34a">0</span> ETB</h3>
+    <div style="background:#fff;padding:6px;border-radius:5px;border:1px solid #cbd5e1;margin-top:6px;font-size:12px;">
+      <span id="lblPaid">💵 የተቀበሉት ብር:</span> <input type="number" id="shopPaidIn" placeholder="0" oninput="calcShopChange()" style="width:70px;border:1px solid #999;background:#fff;">
+      | <span id="lblChg">መልስ (Change):</span> <b id="shopChangeOut" style="color:#0284c7;">0 ETB</b>
+    </div>
+  </div>
+  <button type="button" id="btnCheckout" class="bg cashier-plus" style="width:100%;padding:12px;font-size:15px;" onclick="completeSale()">✅ ሽያጩን አጠናቅቅ (Checkout)</button>
+</div>
+<!-- ================= RECEIPT BOX ================= -->
+<div id="recBox" class="box">
+  <div class="rec" id="recContent"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+    <button type="button" id="btnPrt" class="bb" style="padding:10px" onclick="printShopReceipt()">🖨️ አትም (Print)</button>
+    <button type="button" id="btnShr" class="bo" style="padding:10px" onclick="shareShopReceipt()">📤 ደረሰኝ ላክ</button>
+  </div>
+  <button type="button" id="btnDone" class="bg" style="width:100%;padding:10px" onclick="sh('sellBox')">✅ ጨርስ</button>
+</div>
+
+<!-- ================= INVENTORY BOX ================= -->
+<div id="invBox" class="box">
+  <h3 id="lblInvTitle" style="margin-top:0;">📦 አዲስ ዕቃ መመዝገቢያ</h3>
+  <input type="text" id="pName" class="inp" placeholder="ስም (Name)">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+    <input type="number" id="pCost" class="inp" placeholder="የተገዛበት ዋጋ (Cost)">
+    <input type="number" id="pSell" class="inp" placeholder="መሸጫ ዋጋ (Price)">
+  </div>
+  <div id="qtyExpGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+    <input type="number" id="pQty" class="inp" placeholder="ብዛት (Stock Qty)">
+    <input type="date" id="pExp" class="inp" title="Expiry Date">
+  </div>
+  <button type="button" id="btnAddProd" class="bg" style="width:100%;padding:10px" onclick="addProduct()">💾 መጋዘን ውስጥ መዝግብ</button>
+  <ul id="invList" style="padding:0;list-style:none;margin-top:10px;"></ul>
+</div>
+
+<!-- ================= CREDIT BOX ================= -->
+<div id="credBox" class="box">
+  <h3 id="lblCredTitle" style="margin-top:0;color:#d97706;">📒 የዱቤ (Credit) ደንበኞች</h3>
+  <p><span id="lblTotCred">ጠቅላላ ያልተከፈለ ዱቤ</span>: <b id="totCred" style="color:#dc2626;">0 ETB</b></p>
+  <ul id="credList" style="padding:0;list-style:none;"></ul>
+</div>
+
+<!-- ================= REPORT BOX ================= -->
+<div id="repBox" class="box">
+  <h3 id="lblRepTitle" style="margin-top:0;">📊 የዕለት ሽያጭ እና ትርፍ ሪፖርት</h3>
+  <p><span id="lblRepRev">ጠቅላላ ሽያጭ</span>: <b id="rRev" style="color:#16a34a;">0 ETB</b> | <span id="lblRepProf">የተጣራ ትርፍ</span>: <b id="rProf" style="color:#0284c7;">0 ETB</b></p>
+  <ul id="rSalesLst" style="padding-left:18px;font-size:13px;"></ul>
+  
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
+    <button type="button" id="btnShrRep" class="bb" style="padding:10px;" onclick="shareShopReport()">📤 ሪፖርት ላክ (Share)</button>
+    <button type="button" id="btnCloseDay" class="bg" style="padding:10px;" onclick="closeShopDay()">💾 ቀኑን ዝጋ</button>
+  </div>
+
+  <hr>
+  <h4 id="lblTopSell" style="color:#0284c7;margin-bottom:5px;">🏆 በብዛት የተሸጡ ዕቃዎች (Top Selling)</h4>
+  <ul id="shopTopList" style="padding-left:18px;font-size:12px;color:#0f172a;"></ul>
+
+  <hr>
+  <div style="background:#f8fafc;border:1px solid #cbd5e1;padding:10px;border-radius:8px;">
+    <h4 id="lblSupTitle" style="margin:0 0 6px 0;color:#0f172a;">✈️ የቴክኒክ እገዛ / የጎደለ ነገር መጠየቂያ</h4>
+    <input type="text" id="shopSupportIn" class="inp" placeholder="የጎደለዎትን ወይም ጥያቄዎን እዚህ ይጻፉ...">
+    <button type="button" id="btnSendSup" class="bb" style="width:100%;padding:9px;" onclick="sendShopSupport()">💬 በ Telegram Bot ለባለሙያው ላክ</button>
+  </div>
+
+  <div style="margin-top:12px;text-align:center;">
+    <button type="button" id="btnShopSet" class="by" style="width:100%;padding:9px;" onclick="window.location.href='settings.html'">⚙️ የድርጅት እና ካሸር PIN ቅንብር (Settings)</button>
+  </div>
+</div>
+
+<!-- ================= QR BOX ================= -->
+<div id="qrBox" class="box" style="text-align:center;">
+  <h3 id="lblShopQr" style="margin-top:0;">📱 የደንበኞች የዋጋ ዝርዝር (QR Menu)</h3>
+  <canvas id="qrCanvas" style="border:4px solid #1e293b;border-radius:8px;padding:5px;background:#fff;max-width:100%;box-sizing:border-box;"></canvas>
+  <p id="lblShopQrSub" style="font-size:12px;color:#475569;font-weight:bold;">📸 ደንበኞች ስካን ሲያደርጉ ያሉትን ዕቃዎች እና ዋጋ ያያሉ!</p>
+</div>
+
+<div style="text-align:center;margin-top:20px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
+<script>
+var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
+var BOT_USERNAME = "RobelPosBot";
+
+function safeParse(key, fallback) {
+  try {
+    var raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) { return fallback; }
+}
+
+function escapeHtml(str) {
+  return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "'");
+}
+
+function isDbConfigured() {
+  return typeof DB_URL === "string" && DB_URL.indexOf("YOUR-PROJECT") === -1 && DB_URL.startsWith("https://");
+}
+
+function setTextIfExists(id, text) {
+  var el = document.getElementById(id);
+  if (el) el.innerText = text;
+}
+
+if (parseInt(localStorage.getItem('sys_exp_time') || "0", 10) <= Date.now()) {
+  window.location.href = "index.html";
+}
+
+var bizName = localStorage.getItem('sys_biz_name') || "Tigray POS";
+var bizType = localStorage.getItem('sys_biz_type') || "shop";
+var bizId = localStorage.getItem('sys_biz_id') || "biz_000000";
+var bankAcc = safeParse('sys_banks', { cbe: "", tb: "", oth: "" });
+var pins = safeParse('sys_pins', { owner: "1111", cashier: "2222", waiter: "3333" });
+var currentRole = sessionStorage.getItem('sys_role') || "";
+var lg = localStorage.getItem('sys_lang') || 'am';
+
+var shopTx = {
+  ti: {
+    logout: "🔒 ቀይር", sell: "🛒 ሽያጭ", inv: "📦 መጋዘን", cred: "📒 ዱቤ", rep: "📊 ሪፖርት",
+    srchPh: "🔍 ድለ...", qty: "🔢 በዝሒ (Qty):", qtyHint: "(በዝሒ ፅሒፍኩም ኣብ ታሕቲ ዘሎ ኣቕሓ ጠውቁ)",
+    cart: "🧾 ዘንቢል ዓሚል (Cart)", disc: "🏷️ ቅናሽ (Discount - Owner PIN): ",
+    payMode: "💳 ኣከፋፍላ: ", cash: "💵 ብካሽ (Cash)", bank: "🏦 ብባንኪ / Telebirr", credOpt: "📒 ብዱቤ (Credit)",
+    tot: "ጠቕላላ", paid: "💵 ዝተቐበልኩሞ ቅርሺ:", chg: "መልሲ (Change):",
+    chkOut: "✅ ሽያጭ ወድእ (Checkout)", prt: "🖨️ ሕተም (Print)", shr: "📤 ቅብሊት ስደድ", done: "✅ ወድእ",
+    invTitle: "📦 ሓድሽ ኣቕሓ መመዝገቢ", addProd: "💾 ኣብ መጋዘን መዝግብ",
+    credTitle: "📒 ናይ ዱቤ (Credit) ዓማዊል", totCred: "ጠቕላላ ዘይተኸፈለ ዱቤ",
+    repTitle: "📊 ናይ ዕለት ሽያጭን ትርፍን ሪፖርት", repRev: "ጠቕላላ ሽያጭ", repProf: "ዝተጻረየ ትርፊ",
+    shrRep: "📤 ሪፖርት ስደድ", closeDay: "💾 መዓልቲ ዕጸው", topSell: "🏆 ብብዝሒ ዝተሸጡ ኣቑሑት",
+    supTitle: "✈️ ናይ ቴክኒክ ሓገዝ / ዝጎደለ መሕተቲ", sendSup: "💬 ብ Telegram Bot ንባዓል ሞያ ስደድ",
+    shopSet: "⚙️ ምድላው ትካልን ካሸር PINን (Settings)",
+    shopQr: "📱 ናይ ዓማዊል ዝርዝር ዋጋ (QR Menu)", shopQrSub: "📸 ዓማዊል ስካን ክገብሩ ከለዉ ዘለዉ ኣቑሑትን ዋጋን ይርእዩ!",
+    pinSub: "ናይ ውልቂ መሕለፊ ቁጽርኹም (PIN) የእትዉ፦", pinBtn: "🔑 እቶ (Login)", pinErr: "❌ ዝተጋገየ PIN እዩ!"
+  },
+  am: {
+    logout: "🔒 ቀይር", sell: "🛒 ሽያጭ", inv: "📦 መጋዘን", cred: "📒 ዱቤ", rep: "📊 ሪፖርት",
+    srchPh: "🔍 ይፈልጉ...", qty: "🔢 ብዛት (Qty):", qtyHint: "(ብዛት ጽፈው ከታች ያለውን ዕቃ ይንኩ)",
+    cart: "🧾 የደንበኛ ቅርጫት (Cart)", disc: "🏷️ ቅናሽ (Discount - Owner PIN): ",
+    payMode: "💳 አከፋፈል: ", cash: "💵 በካሽ (Cash)", bank: "🏦 በባንክ / Telebirr", credOpt: "📒 በዱቤ (Credit)",
+    tot: "ጠቅላላ", paid: "💵 የተቀበሉት ብር:", chg: "መልስ (Change):",
+    chkOut: "✅ ሽያጩን አጠናቅቅ (Checkout)", prt: "🖨️ አትም (Print)", shr: "📤 ደረሰኝ ላክ", done: "✅ ጨርስ",
+    invTitle: "📦 አዲስ ዕቃ መመዝገቢያ", addProd: "💾 መጋዘን ውስጥ መዝግብ",
+    credTitle: "📒 የዱቤ (Credit) ደንበኞች", totCred: "ጠቅላላ ያልተከፈለ ዱቤ",
+    repTitle: "📊 የዕለት ሽያጭ እና ትርፍ ሪፖርት", repRev: "ጠቅላላ ሽያጭ", repProf: "የተጣራ ትርፍ",
+    shrRep: "📤 ሪፖርት ላክ", closeDay: "💾 ቀኑን ዝጋ", topSell: "🏆 በብዛት የተሸጡ ዕቃዎች",
+    supTitle: "✈️ የቴክኒክ እገዛ / የጎደለ ነገር መጠየቂያ", sendSup: "💬 በ Telegram Bot ለባለሙያው ላክ",
+    shopSet: "⚙️ የድርጅት እና ካሸር PIN ቅንብር (Settings)",
+    shopQr: "📱 የደንበኞች የዋጋ ዝርዝር (QR Menu)", shopQrSub: "📸 ደንበኞች ስካን ሲያደርጉ ያሉትን ዕቃዎች እና ዋጋ ያያሉ!",
+    pinSub: "የግል የይለፍ ቁጥርዎን (PIN) ያስገቡ፦", pinBtn: "🔑 ግባ (Login)", pinErr: "❌ የተሳሳተ PIN ነው!"
+  },
+  en: {
+    logout: "🔒 Switch", sell: "🛒 Sell", inv: "📦 Stock", cred: "📒 Credit", rep: "📊 Report",
+    srchPh: "🔍 Search...", qty: "🔢 Qty:", qtyHint: "(Enter qty and tap item below)",
+    cart: "🧾 Customer Cart", disc: "🏷️ Discount (Owner PIN): ",
+    payMode: "💳 Payment: ", cash: "💵 Cash", bank: "🏦 Bank / Telebirr", credOpt: "📒 Credit",
+    tot: "Total", paid: "💵 Cash Received:", chg: "Change:",
+    chkOut: "✅ Complete Sale (Checkout)", prt: "🖨️ Print", shr: "📤 Share Receipt", done: "✅ Done",
+    invTitle: "📦 Add New Item", addProd: "💾 Save to Stock",
+    credTitle: "📒 Credit Customers", totCred: "Total Unpaid Credit",
+    repTitle: "📊 Daily Sales & Profit Report", repRev: "Total Sales", repProf: "Net Profit",
+    shrRep: "📤 Share Report", closeDay: "💾 Close Day", topSell: "🏆 Top Selling Items",
+    supTitle: "✈️ Technical Support / Request", sendSup: "💬 Send via Telegram Bot",
+    shopSet: "⚙️ Business & Cashier PIN Settings",
+    shopQr: "📱 Customer Price List (QR Menu)", shopQrSub: "📸 Customers scan to view available items and prices!",
+    pinSub: "Enter your personal PIN:", pinBtn: "🔑 Login", pinErr: "❌ Incorrect PIN!"
+  }
+};
+var lgEl = document.getElementById('lg');
+if (lgEl) lgEl.value = lg;
+var pinLgEl = document.getElementById('pinLgSel');
+if (pinLgEl) pinLgEl.value = lg;
+
+var isPharm = (bizType === 'pharmacy');
+var isHard = (bizType === 'hardware');
+var storageKey = bizType + '_prods';
+var prods = safeParse(storageKey, []);
+var shopTopCounts = safeParse('shop_top_' + bizType, {});
+var shopSales = safeParse('shop_sales_' + bizType, []);
+var credits = safeParse('shop_credits_' + bizType, []);
+var cart = [];
+
+if (prods.length === 0) {
+  if (isPharm) {
+    prods = [
+      { name: "Paracetamol 500mg", cost: 20, price: 35, qty: 50, exp: "2027-08-10" },
+      { name: "Amoxicillin 500mg", cost: 80, price: 120, qty: 4, exp: "2026-12-25" },
+      { name: "Vitamin C", cost: 40, price: 65, qty: 30, exp: "2027-05-01" }
+    ];
+  } else if (isHard) {
+    prods = [
+      { name: "ሲሚንቶ (Cement 50kg)", cost: 1350, price: 1450, qty: 100, exp: "" },
+      { name: "ብረት ባለ 12 (Rebar 12mm)", cost: 920, price: 980, qty: 60, exp: "" },
+      { name: "ቀለም 4 ሊትር (Paint)", cost: 1100, price: 1250, qty: 25, exp: "" }
+    ];
+  } else {
+    prods = [
+      { name: "ዘይት 5 ሊትር (Cooking Oil)", cost: 850, price: 950, qty: 20, exp: "" },
+      { name: "ስኳር 1 ኪሎ (Sugar)", cost: 95, price: 115, qty: 40, exp: "" },
+      { name: "ሳሙና (Soap)", cost: 35, price: 45, qty: 50, exp: "" }
+    ];
+  }
+  localStorage.setItem(storageKey, JSON.stringify(prods));
+}
+
+if (!isPharm) {
+  var expEl = document.getElementById('pExp');
+  if (expEl) expEl.style.display = 'none';
+  var gridEl = document.getElementById('qtyExpGrid');
+  if (gridEl) gridEl.style.gridTemplateColumns = '1fr';
+}
+
+var icon = isPharm ? '💊 ' : (isHard ? '🏗️ ' : '🛒 ');
+setTextIfExists('ti', icon + bizName);
+setTextIfExists('pinBizTitle', icon + bizName);
+
+function msg(s) {
+  var m = document.getElementById('msg');
+  if (!m) return;
+  m.innerText = s;
+  m.style.display = 'block';
+  clearTimeout(msg._timer);
+  msg._timer = setTimeout(function () { m.style.display = 'none'; }, 2500);
+}
+
+function sh(id) {
+  var boxes = ['sellBox', 'recBox', 'invBox', 'credBox', 'repBox', 'qrBox'];
+  for (var i = 0; i < boxes.length; i++) {
+    var el = document.getElementById(boxes[i]);
+    if (el) el.style.display = 'none';
+  }
+  var target = document.getElementById(id);
+  if (target) target.style.display = 'block';
+  if (id === 'sellBox') drShopGrid();
+  if (id === 'invBox') drInv();
+  if (id === 'credBox') drCred();
+  if (id === 'repBox') drRep();
+  if (id === 'qrBox') drShopQR();
+}
+
+function sLg() {
+  var sel = document.getElementById('lg');
+  if (sel && shopTx[sel.value]) {
+    lg = sel.value;
+    localStorage.setItem('sys_lang', lg);
+  }
+  var d = shopTx[lg];
+  setTextIfExists('logoutBtn', d.logout);
+  setTextIfExists('btnSell', d.sell);
+  setTextIfExists('btnInv', d.inv);
+  setTextIfExists('btnCred', d.cred);
+  setTextIfExists('btnRep', d.rep);
+  var srch = document.getElementById('srchIn'); if (srch) srch.placeholder = d.srchPh;
+  setTextIfExists('lblQty', d.qty);
+  setTextIfExists('lblQtyHint', d.qtyHint);
+  setTextIfExists('lblCart', d.cart);
+  setTextIfExists('lblDisc', d.disc);
+  setTextIfExists('lblPayMode', d.payMode);
+  setTextIfExists('optCash', d.cash);
+  setTextIfExists('optBank', d.bank);
+  setTextIfExists('optCred', d.credOpt);
+  setTextIfExists('lblTot', d.tot);
+  setTextIfExists('lblPaid', d.paid);
+  setTextIfExists('lblChg', d.chg);
+  setTextIfExists('btnCheckout', d.chkOut);
+  setTextIfExists('btnPrt', d.prt);
+  setTextIfExists('btnShr', d.shr);
+  setTextIfExists('btnDone', d.done);
+  setTextIfExists('lblInvTitle', d.invTitle);
+  setTextIfExists('btnAddProd', d.addProd);
+  setTextIfExists('lblCredTitle', d.credTitle);
+  setTextIfExists('lblTotCred', d.totCred);
+  setTextIfExists('lblRepTitle', d.repTitle);
+  setTextIfExists('lblRepRev', d.repRev);
+  setTextIfExists('lblRepProf', d.repProf);
+  setTextIfExists('btnShrRep', d.shrRep);
+  setTextIfExists('btnCloseDay', d.closeDay);
+  setTextIfExists('lblTopSell', d.topSell);
+  setTextIfExists('lblSupTitle', d.supTitle);
+  setTextIfExists('btnSendSup', d.sendSup);
+  setTextIfExists('btnShopSet', d.shopSet);
+  setTextIfExists('lblShopQr', d.shopQr);
+  setTextIfExists('lblShopQrSub', d.shopQrSub);
+  setTextIfExists('pinSubTxt', d.pinSub);
+  setTextIfExists('pinLoginBtn', d.pinBtn);
+  drShopGrid();
+}
+function drShopGrid() {
+  var g = document.getElementById('shopGrid');
+  if (!g) return;
+  g.innerHTML = '';
+  var search = (document.getElementById('srchIn')?.value || '').toLowerCase();
+  
+  var alerts = [];
+  for (var a = 0; a < prods.length; a++) {
+    if (prods[a].qty <= 5) {
+      alerts.push("⚠️ " + escapeHtml(prods[a].name) + " (" + prods[a].qty + ")");
+    }
+    if (isPharm && prods[a].exp) {
+      var expDate = new Date(prods[a].exp);
+      var now = new Date();
+      var diffDays = Math.ceil((expDate - now) / (1000 * 60 * 60 * 24));
+      if (diffDays < 30 && diffDays >= 0) {
+        alerts.push("⏰ " + escapeHtml(prods[a].name) + " (" + diffDays + "d)");
+      } else if (diffDays < 0) {
+        alerts.push("❌ " + escapeHtml(prods[a].name) + " (Expired!)");
+      }
+    }
+  }
+  var alertEl = document.getElementById('alertBanner');
+  if (alertEl) {
+    if (alerts.length > 0) {
+      alertEl.style.display = 'block';
+      alertEl.innerHTML = alerts.join('<br>');
+    } else {
+      alertEl.style.display = 'none';
+    }
+  }
+  
+  for (var i = 0; i < prods.length; i++) {
+    if (search && prods[i].name.toLowerCase().indexOf(search) === -1) continue;
+    var b = document.createElement('button');
+    b.className = 'mb';
+    var stkColor = prods[i].qty > 5 ? '#16a34a' : '#dc2626';
+    b.innerHTML = '<b>' + escapeHtml(prods[i].name) + '</b><br>' +
+      '<span style="color:#0284c7;font-weight:bold;">' + prods[i].price + ' ETB</span><br>' +
+      '<small style="color:' + stkColor + ';">Qty: ' + prods[i].qty + '</small>';
+    b.onclick = (function (idx) {
+      return function () { addToCart(idx); };
+    })(i);
+    g.appendChild(b);
+  }
+}
+
+function addToCart(idx) {
+  var qty = parseInt(document.getElementById('shopQtyIn')?.value) || 1;
+  if (qty < 1) qty = 1;
+  if (prods[idx].qty < qty) {
+    alert("❌ Stock: " + prods[idx].qty);
+    return;
+  }
+  prods[idx].qty -= qty;
+  localStorage.setItem(storageKey, JSON.stringify(prods));
+  
+  var found = false;
+  for (var c = 0; c < cart.length; c++) {
+    if (cart[c].idx === idx) {
+      cart[c].qty += qty;
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    cart.push({ idx: idx, name: prods[idx].name, price: prods[idx].price, cost: prods[idx].cost, qty: qty });
+  }
+  document.getElementById('shopQtyIn').value = 1;
+  drShopGrid();
+  drCart();
+}
+
+function drCart() {
+  var u = document.getElementById('cartLst');
+  if (!u) return;
+  u.innerHTML = '';
+  var sub = 0;
+  for (var i = 0; i < cart.length; i++) {
+    var lineTot = cart[i].price * cart[i].qty;
+    sub += lineTot;
+    var li = document.createElement('li');
+    li.style.margin = '4px 0';
+    li.innerHTML = '<b>' + escapeHtml(cart[i].name) + '</b> x ' + cart[i].qty + ' = ' + lineTot +
+      ' <button type="button" onclick="removeFromCart(' + i + ')" class="br" style="margin-left:6px;padding:2px 6px;">❌</button>';
+    u.appendChild(li);
+  }
+  var disc = parseFloat(document.getElementById('shopDiscIn')?.value) || 0;
+  var tot = Math.max(0, sub - disc);
+  setTextIfExists('totV', tot.toFixed(0));
+  calcShopChange();
+}
+
+function removeFromCart(idx) {
+  var item = cart[idx];
+  if (!item) return;
+  if (prods[item.idx]) {
+    prods[item.idx].qty += item.qty;
+  }
+  localStorage.setItem(storageKey, JSON.stringify(prods));
+  cart.splice(idx, 1);
+  drShopGrid();
+  drCart();
+}
+
+function unlockShopDiscount() {
+  var pin = prompt("🏷️ Owner PIN:");
+  if (pin === String(pins.owner)) {
+    var inp = document.getElementById('shopDiscIn');
+    inp.readOnly = false;
+    inp.style.background = '#fff';
+    inp.focus();
+    msg("✅");
+  } else {
+    alert("❌ PIN!");
+  }
+}
+
+function toggleCreditInput() {
+  var mode = document.getElementById('payMode')?.value;
+  var box = document.getElementById('credInputs');
+  if (box) box.style.display = (mode === 'credit') ? 'block' : 'none';
+}
+
+function calcShopChange() {
+  var tot = parseFloat(document.getElementById('totV')?.innerText) || 0;
+  var paid = parseFloat(document.getElementById('shopPaidIn')?.value) || 0;
+  var chg = paid - tot;
+  setTextIfExists('shopChangeOut', (paid > 0 && chg >= 0) ? (chg.toFixed(0) + " ETB") : "0 ETB");
+}
+
+function completeSale() {
+  if (cart.length === 0) { msg("⚠️ Empty!"); return; }
+  var mode = document.getElementById('payMode')?.value || 'cash';
+  var cName = document.getElementById('credName')?.value.trim() || '';
+  var cPhone = document.getElementById('credPhone')?.value.trim() || '';
+  if (mode === 'credit' && !cName) {
+    alert("Customer Name!");
+    return;
+  }
+
+  var sub = 0, prof = 0, recHtml = '';
+  for (var i = 0; i < cart.length; i++) {
+    var item = cart[i];
+    var lineTot = item.price * item.qty;
+    sub += lineTot;
+    prof += ((item.price - (item.cost || 0)) * item.qty);
+    shopTopCounts[item.name] = (shopTopCounts[item.name] || 0) + item.qty;
+    recHtml += '<div>' + escapeHtml(item.name) + ' x ' + item.qty + ' .. ' + lineTot + '</div>';
+  }
+  
+  var disc = parseFloat(document.getElementById('shopDiscIn')?.value) || 0;
+  var rev = Math.max(0, sub - disc);
+  prof = Math.max(0, prof - disc);
+
+  localStorage.setItem(storageKey, JSON.stringify(prods));
+  localStorage.setItem('shop_top_' + bizType, JSON.stringify(shopTopCounts));
+  syncShopOnline();
+
+  var tm = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  
+  if (mode === 'credit') {
+    credits.unshift({ name: cName, phone: cPhone, amount: rev, date: new Date().toLocaleDateString() + " " + tm });
+    localStorage.setItem('shop_credits_' + bizType, JSON.stringify(credits));
+  } else {
+    shopSales.push({ rev: rev, prof: prof, mode: mode, tm: tm });
+    localStorage.setItem('shop_sales_' + bizType, JSON.stringify(shopSales));
+  }
+
+  var rc = document.getElementById('recContent');
+  if (rc) {
+    rc.innerHTML = '<center><b>*** ' + escapeHtml(bizName) + ' ***</b><br>' + tm + ' (' + mode.toUpperCase() + ')</center><hr>' +
+      recHtml + '<hr>Discount: -' + disc + '<br><b>TOTAL: ' + rev + ' ETB</b>' +
+      (mode === 'credit' ? ('<br>Credit: ' + escapeHtml(cName)) : '');
+  }
+  
+  cart = [];
+  var dInp = document.getElementById('shopDiscIn');
+  if (dInp) { dInp.value = 0; dInp.readOnly = true; dInp.style.background = '#f1f5f9'; }
+  var paidInp = document.getElementById('shopPaidIn');
+  if (paidInp) paidInp.value = '';
+  var credNameInp = document.getElementById('credName');
+  if (credNameInp) credNameInp.value = '';
+  var credPhoneInp = document.getElementById('credPhone');
+  if (credPhoneInp) credPhoneInp.value = '';
+  
+  drCart();
+  drShopGrid();
+  sh('recBox');
+}
+function printShopReceipt() {
+  var rc = document.getElementById('recContent');
+  if (!rc) return;
+  var win = window.open("", "_blank", "width=350,height=550");
+  win.document.write("<html><head><title>Receipt</title><style>body{font-family:monospace;padding:10px;font-size:13px;}hr{border:1px dashed #000;}</style></head><body>" + rc.innerHTML + "</body></html>");
+  win.document.close(); win.focus(); win.print();
+}
+
+function shareShopReceipt() {
+  var rc = document.getElementById('recContent');
+  if (!rc) return;
+  var cleanTxt = rc.innerText || rc.textContent;
+  if (navigator.share) navigator.share({ title: bizName + " Receipt", text: cleanTxt }).catch(function () {});
+  else window.open("https://t.me" + encodeURIComponent(window.location.href) + "&text=" + encodeURIComponent(cleanTxt), "_blank", "noopener,noreferrer");
+}
+
+function addProduct() {
+  var n = document.getElementById('pName')?.value.trim() || '';
+  var c = parseFloat(document.getElementById('pCost')?.value) || 0;
+  var s = parseFloat(document.getElementById('pSell')?.value) || 0;
+  var q = parseInt(document.getElementById('pQty')?.value) || 0;
+  var e = isPharm ? (document.getElementById('pExp')?.value || '') : '';
+  
+  if (!n || !s) { alert("Name & Price!"); return; }
+  
+  prods.push({ name: n, cost: c, price: s, qty: q, exp: e });
+  localStorage.setItem(storageKey, JSON.stringify(prods));
+  
+  document.getElementById('pName').value = '';
+  document.getElementById('pCost').value = '';
+  document.getElementById('pSell').value = '';
+  document.getElementById('pQty').value = '';
+  if (isPharm && document.getElementById('pExp')) document.getElementById('pExp').value = '';
+  
+  drInv();
+  syncShopOnline();
+  msg("✅");
+}
+
+function delProd(i) {
+  if (i < 0 || i >= prods.length) return;
+  if (!confirm("Delete?")) return;
+  prods.splice(i, 1);
+  localStorage.setItem(storageKey, JSON.stringify(prods));
+  drInv();
+  syncShopOnline();
+}
+
+function drInv() {
+  var u = document.getElementById('invList');
+  if (!u) return;
+  u.innerHTML = '';
+  for (var i = 0; i < prods.length; i++) {
+    var p = prods[i];
+    var li = document.createElement('li');
+    li.style.cssText = 'padding:6px;border-bottom:1px solid #eee;font-size:13px;display:flex;justify-content:space-between;align-items:center;';
+    var expTxt = (isPharm && p.exp) ? (' | Exp: ' + p.exp) : '';
+    li.innerHTML = '<span><b>' + escapeHtml(p.name) + '</b> | ' + p.price + ' (Cost: ' + p.cost + ') | Qty: <b>' + p.qty + '</b>' + expTxt + '</span>' +
+      ' <button type="button" onclick="delProd(' + i + ')" class="br">❌</button>';
+    u.appendChild(li);
+  }
+}
+
+function payCredit(i) {
+  var c = credits[i];
+  if (!c) return;
+  if (!confirm(c.name + " (" + c.amount + " ETB) Paid?")) return;
+  
+  shopSales.push({
+    rev: c.amount,
+    prof: c.amount * 0.2,
+    mode: 'credit-paid',
+    tm: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  });
+  localStorage.setItem('shop_sales_' + bizType, JSON.stringify(shopSales));
+  credits.splice(i, 1);
+  localStorage.setItem('shop_credits_' + bizType, JSON.stringify(credits));
+  drCred();
+  msg("✅");
+}
+
+function drCred() {
+  var u = document.getElementById('credList');
+  if (!u) return;
+  u.innerHTML = '';
+  var tot = 0;
+  for (var i = 0; i < credits.length; i++) {
+    tot += credits[i].amount;
+    var li = document.createElement('li');
+    li.style.cssText = 'padding:8px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;';
+    li.innerHTML = '<div><b>' + escapeHtml(credits[i].name) + '</b> (' + escapeHtml(credits[i].phone) + ')<br><small>' + credits[i].date + ' — <b>' + credits[i].amount + ' ETB</b></small></div>' +
+      '<button type="button" onclick="payCredit(' + i + ')" class="bg" style="padding:6px 10px;">💰 Paid</button>';
+    u.appendChild(li);
+  }
+  setTextIfExists('totCred', tot + ' ETB');
+}
+
+function drRep() {
+  var u = document.getElementById('rSalesLst');
+  if (!u) return;
+  u.innerHTML = '';
+  var rev = 0, prof = 0;
+  for (var i = 0; i < shopSales.length; i++) {
+    rev += shopSales[i].rev;
+    prof += shopSales[i].prof;
+    var li = document.createElement('li');
+    li.innerHTML = shopSales[i].tm + ' (' + shopSales[i].mode + '): ' + shopSales[i].rev + ' ETB (Profit: ' + shopSales[i].prof.toFixed(1) + ')';
+    u.appendChild(li);
+  }
+  setTextIfExists('rRev', rev.toFixed(1) + ' ETB');
+  setTextIfExists('rProf', prof.toFixed(1) + ' ETB');
+
+  var topU = document.getElementById('shopTopList');
+  if (!topU) return;
+  topU.innerHTML = '';
+  var sorted = Object.keys(shopTopCounts).sort(function (a, b) { return shopTopCounts[b] - shopTopCounts[a]; });
+  for (var m = 0; m < Math.min(5, sorted.length); m++) {
+    var li2 = document.createElement('li');
+    li2.innerHTML = '<b>' + escapeHtml(sorted[m]) + '</b> — ' + shopTopCounts[sorted[m]] + 'x';
+    topU.appendChild(li2);
+  }
+}
+
+function shareShopReport() {
+  var rev = 0, prof = 0;
+  for (var i = 0; i < shopSales.length; i++) {
+    rev += shopSales[i].rev;
+    prof += shopSales[i].prof;
+  }
+  var repTxt = "📊 *Daily Report — " + bizName + "*\n📅 Date: " + new Date().toLocaleDateString() +
+    "\n💰 Total Sales: " + rev.toFixed(1) + " ETB\n📈 Net Profit: " + prof.toFixed(1) + " ETB";
+  window.open("https://t.me" + encodeURIComponent(window.location.href) + "&text=" + encodeURIComponent(repTxt), "_blank", "noopener,noreferrer");
+}
+
+function closeShopDay() {
+  if (shopSales.length === 0) { msg("⚠️ Empty!"); return; }
+  if (!confirm("Close today's report?")) return;
+  shopSales = [];
+  localStorage.setItem('shop_sales_' + bizType, "[]");
+  shopTopCounts = {};
+  localStorage.setItem('shop_top_' + bizType, "{}");
+  drRep();
+  msg("✅");
+}
+
+function sendShopSupport() {
+  var q = (document.getElementById('shopSupportIn')?.value || '').trim();
+  if (!q) { alert("Write your message!"); return; }
+  var devId = localStorage.getItem('sys_dev_id') || "00000";
+  var fullMsg = "Hello Robel (Tigray POS Support)!\n🏢 Store: " + bizName + "\n🆔 ID: " + devId + "\n📝 Request: " + q;
+  window.open("https://t.me" + BOT_USERNAME + "?text=" + encodeURIComponent(fullMsg), "_blank", "noopener,noreferrer");
+  var inp = document.getElementById('shopSupportIn');
+  if (inp) inp.value = "";
+}
+
+function drShopQR() {
+  var href = window.location.href;
+  var baseUrl = href.startsWith("http") ? href.substring(0, href.lastIndexOf("/") + 1) : "https://tigraypos.app";
+  var qrUrl = baseUrl + 'menu.html?biz=' + encodeURIComponent(bizId) + '&table=0';
+  var canvas = document.getElementById('qrCanvas');
+  if (canvas && typeof QRious === 'function') {
+    new QRious({ element: canvas, value: qrUrl, size: 230 });
+  }
+}
+
+function syncShopOnline() {
+  if (!isDbConfigured()) return;
+  var mapped = prods.map(function (p, i) {
+    return { id: "shp_" + i, ti: p.name, am: p.name, en: p.name, p: p.price, stk: p.qty };
+  });
+  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/info.json", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: bizName, type: bizType, items: mapped, banks: bankAcc })
+  }).catch(function () {});
+}
+
+function checkShopRemoteStatus() {
+  if (!isDbConfigured()) return;
+  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/security.json")
+    .then(function (r) { return r.json(); })
+    .then(function (sec) {
+      if (!sec) return;
+      if (sec.pins && typeof sec.pins === "object") {
+        pins = sec.pins;
+        localStorage.setItem("sys_pins", JSON.stringify(pins));
+      }
+      var susEl = document.getElementById('suspendScreen');
+      if (susEl) susEl.style.display = (sec.suspended === true) ? "flex" : "none";
+      if (sec.expTime && sec.expTime <= Date.now()) {
+        localStorage.setItem('sys_exp_time', "0");
+        window.location.href = "index.html";
+      } else if (sec.expTime) {
+        localStorage.setItem('sys_exp_time', String(sec.expTime));
+      }
+    })
+    .catch(function () {});
+}
+
+function togglePinView() {
+  var inp = document.getElementById('staffPinIn');
+  if (inp) inp.type = (inp.type === "password") ? "text" : "password";
+}
+
+function loginWithPin() {
+  var val = (document.getElementById('staffPinIn')?.value || "").trim();
+  var role = "";
+  if (val === String(pins.owner)) role = "owner";
+  else if (val === String(pins.cashier)) role = "cashier";
+
+  if (!role) {
+    setTextIfExists('pinErr', shopTx[lg].pinErr);
+    return;
+  }
+  currentRole = role;
+  sessionStorage.setItem('sys_role', role);
+  setTextIfExists('pinErr', '');
+  applyShopRoleUI();
+}
+
+function logoutStaff() {
+  sessionStorage.removeItem('sys_role');
+  currentRole = "";
+  var ps = document.getElementById('pinScreen');
+  if (ps) ps.style.display = "flex";
+  var inp = document.getElementById('staffPinIn');
+  if (inp) inp.value = "";
+}
+
+function applyShopRoleUI() {
+  var ps = document.getElementById('pinScreen');
+  if (ps) ps.style.display = "none";
+  setTextIfExists('roleBadge', (currentRole === "owner") ? "👑 Owner" : "💼 Cashier");
+  var ownerEls = document.querySelectorAll('.owner-only');
+  for (var i = 0; i < ownerEls.length; i++) {
+    ownerEls[i].style.display = (currentRole === "owner") ? "inline-block" : "none";
+  }
+  var cashEls = document.querySelectorAll('.cashier-plus');
+  for (var j = 0; j < cashEls.length; j++) {
+    cashEls[j].style.display = "inline-block";
+  }
+}
+
+sLg();
+if (currentRole) applyShopRoleUI();
+drShopGrid();
+syncShopOnline();
+checkShopRemoteStatus();
+setInterval(checkShopRemoteStatus, 15000);
+</script>
+</body>
+</html>

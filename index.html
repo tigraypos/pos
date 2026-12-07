@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tigray POS - Activation & Setup</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <style>
+    * { box-sizing: border-box; }
+    body { background: #0f172a; margin: 0; padding: 12px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; }
+    .card { max-width: 420px; margin: 30px auto; background: #1e293b; border: 1px solid #334155; padding: 20px; border-radius: 16px; box-shadow: 0 8px 25px rgba(0,0,0,0.3); }
+    .white-card { max-width: 420px; margin: 20px auto; background: #fff; color: #0f172a; padding: 20px; border-radius: 16px; box-shadow: 0 8px 25px rgba(0,0,0,0.3); }
+    input, select { width: 100%; padding: 11px; margin: 5px 0 12px 0; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; }
+    button { width: 100%; padding: 12px; font-size: 15px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    .bg { background: #16a34a; color: #fff; }
+    .bb { background: #0284c7; color: #fff; }
+    label { font-weight: bold; font-size: 12px; color: #334155; }
+  </style>
+</head>
+<body>
+
+<div style="position:fixed;top:12px;right:12px;z-index:10000;">
+  <select id="langSelect" onchange="changeLanguage()" style="width:auto;background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;padding:6px 10px;margin:0;font-size:13px;">
+    <option value="ti">ትግርኛ</option>
+    <option value="am" selected>አማርኛ</option>
+    <option value="en">English</option>
+  </select>
+</div>
+
+<div id="lockScreen" class="card" style="text-align:center;">
+  <h2 id="lockTitle" style="color:#38bdf8;margin-top:0;">🔒 ሲስተሙ ተቆልፏል</h2>
+  <p id="lockSub" style="color:#cbd5e1;font-size:13px;">መክፈቻ ቁልፍ ለማግኘት ክፍያ ፈጽመው ይህንን መታወቂያ ቁጥር ለባለሙያው ይላኩ፦</p>
+  
+  <div id="sellerPayBox" style="background:#0f172a;border:1px solid #38bdf8;padding:12px;border-radius:10px;margin:12px 0;text-align:left;font-size:13px;">
+    <div id="payAccTitle" style="color:#38bdf8;font-weight:bold;margin-bottom:4px;">💳 የክፍያ አካውንት (Activation Payment):</div>
+    <div id="sellerAccDetails" style="color:#e2e8f0;line-height:1.6;">በመጫን ላይ...</div>
+  </div>
+
+  <div style="background:#0f172a;padding:12px;border-radius:10px;margin:12px 0;border:1px dashed #4ade80;">
+    <div id="devIdLabel" style="font-size:12px;color:#94a3b8;">የመሳሪያ መለያ ቁጥር (Device ID):</div>
+    <h1 id="devIdDisplay" style="color:#4ade80;letter-spacing:3px;margin:4px 0;">00000</h1>
+    <button type="button" id="copyBtn" class="bb" style="padding:6px;font-size:12px;width:auto;" onclick="copyDevId()">📋 መለያ ቁጥሩን ኮፒ አድርግ</button>
+  </div>
+
+  <input type="text" id="keyInput" placeholder="የፍቃድ ቁልፍ ያስገቡ (123456-30-432)" style="text-align:center;font-size:15px;">
+  <button type="button" id="unlockBtn" class="bg" onclick="unlockApp()">🔓 ሲስተሙን ክፈት</button>
+  <button type="button" id="staffBtn" class="bb" style="margin-top:8px;" onclick="window.location.href='staff.html'">🧑‍🍳 ሰራተኛ ነኝ (Staff Login / Join)</button>
+  <p id="lockErr" style="color:#f87171;margin-top:10px;font-size:13px;"></p>
+  <div style="margin-top:15px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
+</div>
+
+<div id="setupScreen" class="white-card" style="display:none;">
+  <h2 id="setupTitle" style="margin-top:0;color:#0f172a;text-align:center;">🏢 የድርጅትዎን መረጃ ያስገቡ</h2>
+  <p id="setupSub" style="font-size:12px;color:#64748b;text-align:center;">ከዚህ በኋላ ደንበኞችዎ ክፍያ የሚፈጽሙት በእርስዎ አካውንት ይሆናል።</p>
+  
+  <label id="lblType">የንግድ ዓይነት ይምረጡ:</label>
+  <select id="bizTypeIn">
+    <option value="hotel" id="optHotel">🍽️ ሆቴል እና ካፌ (Hotel & Cafe)</option>
+    <option value="univ" id="optUniv">🎓 ዩኒቨርሲቲ ካፌ (University Cafe)</option>
+    <option value="shop" id="optShop">🛒 ሱቅ / ሱፐርማርኬት (Shop)</option>
+    <option value="pharmacy" id="optPharm">💊 ፋርማሲ (Pharmacy)</option>
+    <option value="hardware" id="optHard">🏗️ ህንጻ መሳሪያ (Hardware)</option>
+  </select>
+  
+  <label id="lblName">የድርጅቱ ስም:</label>
+  <input type="text" id="bizNameIn" placeholder="ለምሳሌ፡ አክሱም ሆቴል">
+  
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <div>
+      <label id="lblPin">የባለቤት (Owner) PIN:</label>
+      <input type="number" id="ownerPinIn" placeholder="ለምሳሌ: 1234">
+    </div>
+    <div>
+      <label id="lblCashPin">የካሸር (Cashier) PIN:</label>
+      <input type="number" id="cashierPinIn" value="2222">
+    </div>
+  </div>
+
+  <hr style="border:none;border-top:1px solid #e2e8f0;margin:10px 0;">
+  <div id="bankSecTitle" style="font-size:12px;font-weight:bold;color:#0284c7;margin-bottom:6px;">💳 የእርስዎ የድርጅት ባንክ አካውንቶች (ለደንበኞች ክፍያ):</div>
+  <label id="lblCbe">🏦 CBE አካውንት ቁጥር:</label>
+  <input type="text" id="bizCbeIn" placeholder="1000...">
+  <label id="lblTb">📱 Telebirr ስልክ ቁጥር:</label>
+  <input type="tel" id="bizTbIn" placeholder="09...">
+
+  <button type="button" id="saveSetupBtn" class="bg" onclick="saveSetup()">✅ አስቀምጥና ወደ ስራ ግባ</button>
+</div>
+<script>
+var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
+
+function isDbReady() {
+  return DB_URL.indexOf("YOUR-PROJECT") === -1 && DB_URL.startsWith("https://");
+}
+
+function escapeHtml(str) {
+  return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+var i18n = {
+  am: {
+    lockTitle: "🔒 ሲስተሙ ተቆልፏል",
+    lockSub: "መክፈቻ ቁልፍ ለማግኘት ክፍያ ፈጽመው ይህንን መታወቂያ ቁጥር ለባለሙያው ይላኩ፦",
+    payAccTitle: "💳 የክፍያ አካውንት (Activation Payment):",
+    loadingTxt: "በመጫን ላይ...",
+    contactTxt: "📞 መክፈቻ ቁልፍ ለማግኘት ባለሙያውን ያነጋግሩ።",
+    offlineTxt: "📴 Offline ነዎት — መለያ ቁጥርዎን ለባለሙያው ይላኩ።",
+    nameLbl: "👤 ስም: ",
+    priceLbl: "💵 ዋጋ: ",
+    devLabel: "የመሳሪያ መለያ ቁጥር (Device ID):",
+    copyBtn: "📋 መለያ ቁጥሩን ኮፒ አድርግ",
+    copyAlert: "📋 Device ID ኮፒ ተደርጓል: ",
+    keyPh: "የፍቃድ ቁልፍ ያስገቡ (123456-30-432)",
+    unlockBtn: "🔓 ሲስተሙን ክፈት",
+    staffBtn: "🧑‍🍳 ሰራተኛ ነኝ (Staff Login / Join)",
+    errFmt: "❌ የተሳሳተ የቁልፍ አጻጻፍ ነው!",
+    errInvalid: "❌ የተሳሳተ ወይም ያለፈቃድ ቁልፍ ነው!",
+    setupTitle: "🏢 የድርጅትዎን መረጃ ያስገቡ",
+    setupSub: "ከዚህ በኋላ ደንበኞችዎ ክፍያ የሚፈጽሙት በእርስዎ አካውንት ይሆናል።",
+    lblType: "የንግድ ዓይነት ይምረጡ:",
+    optHotel: "🍽️ ሆቴል እና ካፌ (Hotel & Cafe)",
+    optUniv: "🎓 ዩኒቨርሲቲ ካፌ (University Cafe)",
+    optShop: "🛒 ሱቅ / ሱፐርማርኬት (Shop)",
+    optPharm: "💊 ፋርማሲ (Pharmacy)",
+    optHard: "🏗️ ህንጻ መሳሪያ (Hardware)",
+    lblName: "የድርጅቱ ስም:",
+    bizNamePh: "ለምሳሌ፡ አክሱም ሆቴል",
+    lblPin: "የባለቤት (Owner) PIN:",
+    pinPh: "ለምሳሌ: 1234",
+    lblCashPin: "የካሸር (Cashier) PIN:",
+    bankSecTitle: "💳 የእርስዎ የድርጅት ባንክ አካውንቶች (ለደንበኞች ክፍያ):",
+    lblCbe: "🏦 CBE አካውንት ቁጥር:",
+    lblTb: "📱 Telebirr ስልክ ቁጥር:",
+    saveSetupBtn: "✅ አስቀምጥና ወደ ስራ ግባ",
+    setupErr: "እባክዎ የድርጅቱን ስም እና ባለ 4 አሃዝ Owner PIN ያስገቡ!",
+    setupOk: "✅ እንኳን ደስ አለዎት!\n\n🏢 ድርጅት: {n}\n🔑 Owner PIN: {p}\n💳 አካውንትዎ ወደ ራስዎ ተቀይሯል!"
+  },
+  ti: {
+    lockTitle: "🔒 ሲስተም ተዓጽዩ ኣሎ",
+    lockSub: "መኽፈቲ ቁልፊ ንምርካብ ክፍሊት ፈጺምኩም ነዚ መለለዪ ቁጽሪ ንባዓል ሞያ ይልኣኹ፦",
+    payAccTitle: "💳 ናይ ክፍሊት ኣካውንት (Activation Payment):",
+    loadingTxt: "ይጽዕን ኣሎ...",
+    contactTxt: "📞 መኽፈቲ ቁልፊ ንምርካብ ባዓል ሞያ የዘራርቡ።",
+    offlineTxt: "📴 Offline ኢኹም ዘለኹም — መለለዪ ቁጽርኹም ንባዓል ሞያ ይልኣኹ።",
+    nameLbl: "👤 ሽም: ",
+    priceLbl: "💵 ዋጋ: ",
+    devLabel: "መለለዪ ቁጽሪ መሳርሒ (Device ID):",
+    copyBtn: "📋 መለለዪ ቁጽሪ ኮፒ ግበር",
+    copyAlert: "📋 Device ID ኮፒ ተገይሩ ኣሎ: ",
+    keyPh: "ናይ ፍቓድ ቁልፊ የእትዉ (123456-30-432)",
+    unlockBtn: "🔓 ሲስተም ክፈት",
+    staffBtn: "🧑‍🍳 ሰራሕተኛ እየ (Staff Login / Join)",
+    errFmt: "❌ ዝተጋገየ ኣጸሓሕፋ ቁልፊ እዩ!",
+    errInvalid: "❌ ዝተጋገየ ወይ ዘይተፈቕደ ቁልፊ እዩ!",
+    setupTitle: "🏢 ሓበሬታ ትካልኩም ኣእትዉ",
+    setupSub: "ድሕሪ ሕጂ ዓማዊልኩም ክፍሊት ዝፍጽሙ ብናትኩም ኣካውንት ይኸውን።",
+    lblType: "ዓይነት ንግዲ ምረጹ:",
+    optHotel: "🍽️ ሆቴልን ካፌን (Hotel & Cafe)",
+    optUniv: "🎓 ዩኒቨርሲቲ ካፌ (University Cafe)",
+    optShop: "🛒 ድኳን / ሱፐርማርኬት (Shop)",
+    optPharm: "💊 ፋርማሲ (Pharmacy)",
+    optHard: "🏗️ ናይ ህንጻ መሳርሒ (Hardware)",
+    lblName: "ሽም ትካል:",
+    bizNamePh: "ንኣብነት፡ ኣኽሱም ሆቴል",
+    lblPin: "ናይ ዋና (Owner) PIN:",
+    pinPh: "ንኣብነት: 1234",
+    lblCashPin: "ናይ ካሸር (Cashier) PIN:",
+    bankSecTitle: "💳 ናይ ትካልኩም ባንኪ ኣካውንታት (ንክፍሊት ዓማዊል):",
+    lblCbe: "🏦 CBE ኣካውንት ቁጽሪ:",
+    lblTb: "📱 Telebirr ስልኪ ቁጽሪ:",
+    saveSetupBtn: "✅ ዓቅብ እሞ ናብ ስራሕ እቶ",
+    setupErr: "በጃኹም ሽም ትካልን ባዓል 4 ኣሃዝ Owner PINን የእትዉ!",
+    setupOk: "✅ እንቋዕ ሓጎሰኩም!\n\n🏢 ትካል: {n}\n🔑 Owner PIN: {p}\n💳 ኣካውንትኩም ናብ ናይ ባዕልኹም ተቐዪሩ ኣሎ!"
+  },
+  en: {
+    lockTitle: "🔒 System Locked",
+    lockSub: "Complete payment and send this Device ID to get your activation key:",
+    payAccTitle: "💳 Activation Payment Account:",
+    loadingTxt: "Loading...",
+    contactTxt: "📞 Contact the developer to get your activation key.",
+    offlineTxt: "📴 You are Offline — Send your Device ID to the developer.",
+    nameLbl: "👤 Name: ",
+    priceLbl: "💵 Price: ",
+    devLabel: "Device ID:",
+    copyBtn: "📋 Copy Device ID",
+    copyAlert: "📋 Device ID copied: ",
+    keyPh: "Enter License Key (123456-30-432)",
+    unlockBtn: "🔓 Unlock System",
+    staffBtn: "🧑‍🍳 I am Staff (Staff Login / Join)",
+    errFmt: "❌ Invalid key format!",
+    errInvalid: "❌ Incorrect or unauthorized key!",
+    setupTitle: "🏢 Business Setup",
+    setupSub: "Customers will now pay directly to your business accounts.",
+    lblType: "Select Business Type:",
+    optHotel: "🍽️ Hotel & Cafe",
+    optUniv: "🎓 University Cafe",
+    optShop: "🛒 Shop / Supermarket",
+    optPharm: "💊 Pharmacy",
+    optHard: "🏗️ Hardware Store",
+    lblName: "Business Name:",
+    bizNamePh: "e.g., Axum Hotel",
+    lblPin: "Owner PIN:",
+    pinPh: "e.g., 1234",
+    lblCashPin: "Cashier PIN:",
+    bankSecTitle: "💳 Your Business Bank Accounts (For Customer Payments):",
+    lblCbe: "🏦 CBE Account Number:",
+    lblTb: "📱 Telebirr Phone Number:",
+    saveSetupBtn: "✅ Save & Start Working",
+    setupErr: "Please enter the Business Name and a 4-digit Owner PIN!",
+    setupOk: "✅ Congratulations!\n\n🏢 Business: {n}\n🔑 Owner PIN: {p}\n💳 Payment accounts updated to yours!"
+  }
+};
+var curLg = localStorage.getItem('sys_lang') || 'am';
+var langEl = document.getElementById('langSelect');
+if (langEl) langEl.value = curLg;
+var cachedSellerData = null;
+
+function setTxt(id, val) {
+  var el = document.getElementById(id);
+  if (el) el.innerText = val;
+}
+
+function renderSellerBox() {
+  var box = document.getElementById('sellerAccDetails');
+  if (!box) return;
+  var t = i18n[curLg] || i18n['am'];
+  if (!isDbReady()) { box.innerHTML = "📞 Robel"; return; }
+  if (cachedSellerData === "offline") { box.innerHTML = t.offlineTxt; return; }
+  if (cachedSellerData === "empty") { box.innerHTML = t.contactTxt; return; }
+  if (cachedSellerData) {
+    var d = cachedSellerData;
+    box.innerHTML =
+      (d.name ? t.nameLbl + "<b>" + escapeHtml(d.name) + "</b><br>" : "") +
+      (d.cbe ? "🏦 CBE: <b>" + escapeHtml(d.cbe) + "</b><br>" : "") +
+      (d.tb ? "📱 Telebirr: <b>" + escapeHtml(d.tb) + "</b><br>" : "") +
+      (d.price ? t.priceLbl + "<b style='color:#4ade80;'>" + escapeHtml(d.price) + "</b>" : "");
+  } else {
+    box.innerHTML = t.loadingTxt;
+  }
+}
+
+function changeLanguage() {
+  curLg = document.getElementById('langSelect').value;
+  localStorage.setItem('sys_lang', curLg);
+  var t = i18n[curLg] || i18n['am'];
+
+  setTxt('lockTitle', t.lockTitle);
+  setTxt('lockSub', t.lockSub);
+  setTxt('payAccTitle', t.payAccTitle);
+  setTxt('devIdLabel', t.devLabel);
+  setTxt('copyBtn', t.copyBtn);
+  var ki = document.getElementById('keyInput'); if (ki) ki.placeholder = t.keyPh;
+  setTxt('unlockBtn', t.unlockBtn);
+  setTxt('staffBtn', t.staffBtn);
+
+  setTxt('setupTitle', t.setupTitle);
+  setTxt('setupSub', t.setupSub);
+  setTxt('lblType', t.lblType);
+  setTxt('optHotel', t.optHotel);
+  setTxt('optUniv', t.optUniv);
+  setTxt('optShop', t.optShop);
+  setTxt('optPharm', t.optPharm);
+  setTxt('optHard', t.optHard);
+  setTxt('lblName', t.lblName);
+  var bni = document.getElementById('bizNameIn'); if (bni) bni.placeholder = t.bizNamePh;
+  setTxt('lblPin', t.lblPin);
+  var opi = document.getElementById('ownerPinIn'); if (opi) opi.placeholder = t.pinPh;
+  setTxt('lblCashPin', t.lblCashPin);
+  setTxt('bankSecTitle', t.bankSecTitle);
+  setTxt('lblCbe', t.lblCbe);
+  setTxt('lblTb', t.lblTb);
+  setTxt('saveSetupBtn', t.saveSetupBtn);
+
+  renderSellerBox();
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(function() {});
+}
+
+var devId = parseInt(localStorage.getItem('sys_dev_id'), 10);
+if (!devId || isNaN(devId)) {
+  devId = Math.floor(10000 + Math.random() * 90000);
+  localStorage.setItem('sys_dev_id', devId);
+}
+document.getElementById('devIdDisplay').innerText = devId;
+
+function copyDevId() {
+  var t = i18n[curLg] || i18n['am'];
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(String(devId)).then(function() { alert(t.copyAlert + devId); });
+  } else {
+    alert(t.copyAlert + devId);
+  }
+}
+
+function loadSellerAccount() {
+  if (!isDbReady()) { renderSellerBox(); return; }
+  fetch(DB_URL + "/admin_config/payment.json")
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      cachedSellerData = d ? d : "empty";
+      renderSellerBox();
+    })
+    .catch(function() {
+      cachedSellerData = "offline";
+      renderSellerBox();
+    });
+}
+
+changeLanguage();
+loadSellerAccount();
+
+function unlockApp() {
+  var t = i18n[curLg] || i18n['am'];
+  var raw = document.getElementById('keyInput').value.trim();
+  var parts = raw.split('-');
+  if (parts.length !== 3) { document.getElementById('lockErr').innerText = t.errFmt; return; }
+  var baseCode = ((devId * devId) % 899999) + 100000;
+  var days = parseInt(parts[1], 10);
+  var dayCheck = ((devId + days) * 7) % 899 + 100;
+
+  if (!isNaN(days) && parts[0] === String(baseCode) && parts[2] === String(dayCheck) && days > 0) {
+    var expireTime = Date.now() + (days * 24 * 60 * 60 * 1000);
+    var bizId = localStorage.getItem('sys_biz_id') || ("biz_" + devId);
+    localStorage.setItem('sys_exp_time', String(expireTime));
+    localStorage.setItem('sys_biz_id', bizId);
+
+    if (isDbReady()) {
+      fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/security.json", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ devId: devId, activeKey: raw, expTime: expireTime, suspended: false })
+      }).catch(function() {});
+    }
+
+    document.getElementById('lockScreen').style.display = 'none';
+    if (localStorage.getItem('sys_biz_name')) {
+      var bt = localStorage.getItem('sys_biz_type');
+      window.location.href = (bt === 'hotel' || bt === 'univ') ? 'hotel.html' : 'shop.html';
+    } else {
+      document.getElementById('setupScreen').style.display = 'block';
+    }
+  } else { document.getElementById('lockErr').innerText = t.errInvalid; }
+}
+
+function saveSetup() {
+  var langT = i18n[curLg] || i18n['am'];
+  var n = document.getElementById('bizNameIn').value.trim();
+  var t = document.getElementById('bizTypeIn').value;
+  var p = document.getElementById('ownerPinIn').value.trim();
+  var cp = document.getElementById('cashierPinIn').value.trim() || "2222";
+  var cbe = document.getElementById('bizCbeIn').value.trim();
+  var tb = document.getElementById('bizTbIn').value.trim();
+
+  if (!n || !p || p.length < 4) { alert(langT.setupErr); return; }
+
+  var bizId = localStorage.getItem('sys_biz_id') || ("biz_" + devId);
+  var pinObj = { owner: p, cashier: cp, waiter: "3333", kitchen: "4444" };
+  var bankObj = { cbe: cbe, tb: tb, oth: "" };
+
+  localStorage.setItem('sys_biz_id', bizId);
+  localStorage.setItem('sys_biz_name', n);
+  localStorage.setItem('sys_biz_type', t);
+  localStorage.setItem('sys_pins', JSON.stringify(pinObj));
+  localStorage.setItem('sys_banks', JSON.stringify(bankObj));
+
+  if (isDbReady()) {
+    fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + ".json", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        info: { name: n, type: t, banks: bankObj },
+        security: { devId: devId, pins: pinObj, expTime: parseInt(localStorage.getItem('sys_exp_time'), 10), suspended: false }
+      })
+    }).catch(function() {});
+  }
+
+  alert(langT.setupOk.replace("{n}", n).replace("{p}", p));
+  window.location.href = (t === 'hotel' || t === 'univ') ? 'hotel.html' : 'shop.html';
+}
+
+var expTime = parseInt(localStorage.getItem('sys_exp_time') || "0", 10);
+if (expTime > Date.now()) {
+  document.getElementById('lockScreen').style.display = 'none';
+  if (localStorage.getItem('sys_biz_name')) {
+    var bt = localStorage.getItem('sys_biz_type');
+    window.location.href = (bt === 'hotel' || bt === 'univ') ? 'hotel.html' : 'shop.html';
+  } else { document.getElementById('setupScreen').style.display = 'block'; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Menu & Order</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body style="background:#f1f5f9;margin:0;padding:10px;">
+
+<div style="max-width:500px;margin:0 auto;background:#fff;padding:15px;border-radius:14px;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+  
+  <div style="background:#0f172a;color:#fff;padding:12px;border-radius:10px;text-align:center;">
+    <h2 id="cBizName" style="margin:0;font-size:18px;">Digital Menu</h2>
+    <p id="cTblBadge" style="margin:5px 0 0 0;color:#38bdf8;font-weight:bold;"></p>
+  </div>
+
+  <div id="custOrderReceipt" style="display:none;background:#dcfce7;border:2px solid #16a34a;color:#14532d;padding:12px;border-radius:10px;margin-top:10px;text-align:center;">
+    <div id="lblSuccess" style="font-size:13px;">✅ ትዕዛዝዎ ተልኳል! የትዕዛዝ ኮድዎ፦</div>
+    <h1 id="dispOrdCode" style="margin:5px 0;letter-spacing:2px;color:#15803d;">#ORD-0000</h1>
+    <div id="dispOrdPay" style="font-size:12px;font-weight:bold;"></div>
+  </div>
+
+  <div style="margin:10px 0;display:flex;justify-content:space-between;align-items:center;">
+    <label id="lblSelect" for="cLg" style="font-size:13px;font-weight:bold;color:#475569;">📋 ይምረጡ (Select):</label>
+    <select id="cLg" onchange="renderCustMenu()" style="padding:6px;border-radius:6px;border:1px solid #cbd5e1;">
+      <option value="ti">ትግርኛ</option>
+      <option value="am" selected>አማርኛ</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;background:#f1f5f9;padding:8px 10px;border-radius:8px;flex-wrap:wrap;">
+    <b id="lblQty" style="font-size:13px;">🔢 ብዛት (Qty):</b>
+    <input type="number" id="custQtyIn" value="1" min="1" style="width:70px;text-align:center;border:1.5px solid #0284c7;font-size:15px;padding:5px;background:#fff;">
+    <small id="lblQtyHint" style="color:#64748b;">(ብዛት ጽፈው ከታች ያለውን ይንኩ)</small>
+  </div>
+
+  <div id="cMenuGrid" class="mg"></div>
+
+  <div class="bill">
+    <h4 id="lblYourOrder" style="margin:0 0 5px 0;">🛒 የመረጡት ዝርዝር (Your Order)</h4>
+    <ul id="cCartList" style="padding-left:18px;margin:5px 0;"></ul>
+    <hr>
+    <div id="injeraSection" style="margin:6px 0;font-size:13px;background:#fef2f2;padding:6px 8px;border-radius:6px;border:1px solid #fecaca;">
+      <label style="cursor:pointer;font-weight:bold;color:#b91c1c;display:flex;align-items:center;gap:6px;">
+        <input type="checkbox" id="cOwnInjera" style="width:16px;height:16px;">
+        <span id="lblOwnInjera">🫓 የራሴን እንጀራ ይዣለሁ (Own Injera)</span>
+      </label>
+    </div>
+    <div id="tipSection" style="margin:6px 0;font-size:13px;">
+      <label id="lblTip" for="cTipIn">🎁 ለአስተናጋጅ ቲፕ (Tip):</label>
+      <input type="number" id="cTipIn" value="0" min="0" oninput="updateCustCart()" style="width:75px;border:1px solid #999;padding:4px;background:#fff;"> ETB
+    </div>
+    <h3 style="margin:5px 0;"><span id="lblTotal">ጠቅላላ:</span> <span id="cTotal" style="color:#16a34a;">0</span> ETB</h3>
+  </div>
+
+  <div id="paySection" style="background:#f1f5f9;padding:12px;border-radius:10px;margin-bottom:10px;">
+    <label id="lblPayMethod" for="cPayMethod" style="display:block;margin-bottom:5px;font-size:13px;">💳 የክፍያ ዘዴ ይምረጡ (Payment Method):</label>
+    <select id="cPayMethod" class="inp" style="background:#fff;color:#000;font-size:13px;" onchange="showAccDetails()">
+      <option value="cash" id="optCash">💵 በካሽ (Cash)</option>
+      <option value="cbe" id="optCbe">🏦 CBE (የኢትዮጵያ ንግድ ባንክ)</option>
+      <option value="telebirr" id="optTb">📱 Telebirr (ቴሌብር)</option>
+      <option value="other" id="optOther">🏛️ ሌላ ባንክ (Other Bank)</option>
+    </select>
+    <div id="accDisplayBox" style="display:none;background:#fff;padding:10px;border:1px solid #cbd5e1;border-radius:8px;margin-top:6px;font-size:13px;">
+      <div id="accNumberText" style="font-weight:bold;color:#0f172a;margin-bottom:6px;"></div>
+      <button type="button" class="bb" style="padding:5px 10px;margin-bottom:8px;" onclick="copyAcc()" id="btnCopy">📋 ቁጥሩን ኮፒ አድርግ (Copy)</button>
+      <textarea id="cTxRef" class="inp" rows="3" placeholder="ከቴሌብር/ከCBE የመጣውን ሙሉ SMS ኮፒ አድርገው እዚህ ይለጥፉ..."></textarea>
+    </div>
+  </div>
+
+  <button type="button" id="sendOrdBtn" class="bg" style="width:100%;padding:12px;font-size:15px;" onclick="sendCustOrder()">✅ ትዕዛዝ ላክ (Send Order)</button>
+  
+  <div style="text-align:center;margin-top:15px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
+</div>
+<script>
+// ⚠️ የራስህን ትክክለኛ የ Firebase URL እዚህ አስገባ፦
+var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
+
+function safeParse(key, fallback) {
+  try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
+}
+
+function isDbConfigured() {
+  return typeof DB_URL === "string" && DB_URL.indexOf("YOUR-PROJECT") === -1 && DB_URL.startsWith("https://") && DB_URL.length > 25;
+}
+
+function setText(id, txt) {
+  var el = document.getElementById(id);
+  if (el) el.innerText = txt;
+}
+
+var urlParams = new URLSearchParams(window.location.search);
+var custBiz = urlParams.get('biz') || localStorage.getItem('sys_biz_id') || "biz_000000";
+var custTable = urlParams.get('table') || "1";
+
+var bizType = "hotel";
+var bankAcc = safeParse('sys_banks', { cbe: "", tb: "", oth: "" });
+var defaultMenu = [
+  { id: "m_1", ti: "ጥብሲ", am: "ጥብስ", en: "Tibs", p: 450, stk: null },
+  { id: "m_2", ti: "ሽሮ", am: "ሽሮ", en: "Shiro", p: 150, stk: null },
+  { id: "m_3", ti: "ቢራ", am: "ቢራ", en: "Beer", p: 80, stk: 24 }
+];
+
+var cCart = safeParse('cust_cart_' + custBiz + '_' + custTable, []);
+var itm = safeParse('hm', null);
+if (!Array.isArray(itm) || itm.length === 0) {
+  itm = defaultMenu;
+} else {
+  for (var idx = 0; idx < itm.length; idx++) {
+    if (!itm[idx].id) itm[idx].id = "m_legacy_" + idx;
+  }
+}
+
+var cTrans = {
+  am: {
+    select: "📋 ይምረጡ (Select):",
+    qty: "🔢 ብዛት (Qty):",
+    qtyHint: "(ብዛት ጽፈው ከታች ያለውን ይንኩ)",
+    yourOrder: "🛒 የመረጡት ዝርዝር (Your Order)",
+    tip: "🎁 ለአስተናጋጅ ቲፕ (Tip):",
+    total: "ጠቅላላ:",
+    payMethod: "💳 የክፍያ ዘዴ ይምረጡ (Payment Method):",
+    cash: "💵 በካሽ (Cash)",
+    cbe: "🏦 CBE (የኢትዮጵያ ንግድ ባንክ)",
+    tb: "📱 Telebirr (ቴሌብር)",
+    other: "🏛️ ሌላ ባንክ (Other Bank)",
+    copy: "📋 ቁጥሩን ኮፒ አድርግ (Copy)",
+    refPlaceholder: "ከቴሌብር/ባንክ የመጣውን ሙሉ SMS እዚህ ይለጥፉ...",
+    send: "✅ ትዕዛዝ ላክ (Send Order)",
+    success: "✅ ትዕዛዝዎ ተልኳል! የትዕዛዝ ኮድዎ፦",
+    outOfStock: "❌ አልቋል (Out of stock)",
+    ownInjera: "🫓 የራሴን እንጀራ ይዣለሁ (Own Injera)",
+    table: "ጠረጴዛ / Table",
+    priceList: "የዋጋ ዝርዝር (Price List)",
+    sending: "⏳ ...",
+    notReg: "አልተመዘገበም"
+  },
+  ti: {
+    select: "📋 ይምረጹ (Select):",
+    qty: "🔢 ብዛት (Qty):",
+    qtyHint: "(በዝሒ ፅሒፍኩም ኣብ ታሕቲ ጠውቁ)",
+    yourOrder: "🛒 ዝመረጽኩሞ ዝርዝር (Your Order)",
+    tip: "🎁 ንኣስተናጋጅ ቲፕ (Tip):",
+    total: "ጠቕላላ:",
+    payMethod: "💳 ኣገባብ ክፍሊት ይምረጹ (Payment Method):",
+    cash: "💵 ብካሽ (Cash)",
+    cbe: "🏦 CBE (ባንክ ንግዲ ኢትዮጵያ)",
+    tb: "📱 Telebirr (ቴለብር)",
+    other: "🏛️ ካልእ ባንክ (Other Bank)",
+    copy: "📋 ቁጽሪ ኮፒ ግበር (Copy)",
+    refPlaceholder: "ካብ ቴለብር/ባንክ ዝመጸ ሙሉእ SMS ኣብዚ ኣእትዉ...",
+    send: "✅ ትእዛዝ ስደድ (Send Order)",
+    success: "✅ ትእዛዝኩም ተላኢኹ! ኮድ ትእዛዝኩም፦",
+    outOfStock: "❌ ተወዲኡ (Out of stock)",
+    ownInjera: "🫓 ናይ ባዕለይ እንጀራ አለኒ",
+    table: "ጠረጴዛ / Table",
+    priceList: "ዝርዝር ዋጋ (Price List)",
+    sending: "⏳ ...",
+    notReg: "ኣይተመዝገበን"
+  },
+  en: {
+    select: "📋 Select:",
+    qty: "🔢 Qty:",
+    qtyHint: "(Type quantity and tap item below)",
+    yourOrder: "🛒 Your Order",
+    tip: "🎁 Tip:",
+    total: "Total:",
+    payMethod: "💳 Payment Method:",
+    cash: "💵 Cash",
+    cbe: "🏦 CBE (Commercial Bank of Ethiopia)",
+    tb: "📱 Telebirr",
+    other: "🏛️ Other Bank",
+    copy: "📋 Copy Account",
+    refPlaceholder: "Paste full payment SMS here...",
+    send: "✅ Send Order",
+    success: "✅ Order Sent! Your Order Code:",
+    outOfStock: "❌ Out of stock",
+    ownInjera: "🫓 I will bring my own Injera",
+    table: "Table",
+    priceList: "Price List",
+    sending: "⏳ ...",
+    notReg: "Not registered"
+  }
+};
+
+setText('cBizName', localStorage.getItem('sys_biz_name') || "Digital Menu");
+
+function loadMenuFromCloud() {
+  if (!isDbConfigured()) { renderCustMenu(); return; }
+  fetch(DB_URL + "/stores/" + encodeURIComponent(custBiz) + "/info.json")
+    .then(function (r) { return r.json(); })
+    .then(function (info) {
+      if (info && typeof info === "object") {
+        if (info.name) setText('cBizName', info.name);
+        if (info.type) bizType = info.type;
+        if (Array.isArray(info.items) && info.items.length > 0) {
+          itm = info.items.map(function (item, idx) {
+            return Object.assign({ id: item.id || ("srv_" + idx) }, item);
+          });
+        }
+        if (info.banks && typeof info.banks === "object") bankAcc = info.banks;
+      }
+      renderCustMenu();
+    })
+    .catch(function () { renderCustMenu(); });
+}
+
+function updateMenuLanguage() {
+  var cLgEl = document.getElementById('cLg');
+  var lang = cLgEl ? cLgEl.value : 'am';
+  var t = cTrans[lang] || cTrans['am'];
+
+  setText('lblSelect', t.select);
+  setText('lblQty', t.qty);
+  setText('lblQtyHint', t.qtyHint);
+  setText('lblYourOrder', t.yourOrder);
+  setText('lblTip', t.tip);
+  setText('lblTotal', t.total);
+  setText('lblPayMethod', t.payMethod);
+  setText('lblSuccess', t.success);
+  setText('lblOwnInjera', t.ownInjera);
+
+  var optCash = document.getElementById('optCash'); if (optCash) optCash.innerText = t.cash;
+  var optCbe = document.getElementById('optCbe'); if (optCbe) optCbe.innerText = t.cbe;
+  var optTb = document.getElementById('optTb'); if (optTb) optTb.innerText = t.tb;
+  var optOther = document.getElementById('optOther'); if (optOther) optOther.innerText = t.other;
+  var btnCopy = document.getElementById('btnCopy'); if (btnCopy) btnCopy.innerText = t.copy;
+  var cTxRef = document.getElementById('cTxRef'); if (cTxRef) cTxRef.placeholder = t.refPlaceholder;
+  var sendBtn = document.getElementById('sendOrdBtn'); if (sendBtn) sendBtn.innerText = t.send;
+
+  var tblBadge = document.getElementById('cTblBadge');
+  if (tblBadge) {
+    tblBadge.innerText = (custTable && custTable !== "0")
+      ? ("📍 " + t.table + ": " + custTable)
+      : ("🛒 " + t.priceList);
+  }
+
+  var isFoodBiz = (bizType === 'hotel' || bizType === 'univ');
+  var injSec = document.getElementById('injeraSection');
+  if (injSec) injSec.style.display = isFoodBiz ? 'block' : 'none';
+  var tipSection = document.getElementById('tipSection');
+  if (tipSection) tipSection.style.display = (bizType === 'hotel') ? 'block' : 'none';
+  
+  if (!isFoodBiz || custTable === "0") {
+    var paySec = document.getElementById('paySection'); if (paySec) paySec.style.display = 'none';
+    if (sendBtn) sendBtn.style.display = 'none';
+  }
+}
+
+function renderCustMenu() {
+  updateMenuLanguage();
+  var cLgEl = document.getElementById('cLg');
+  var cLg = cLgEl ? cLgEl.value : 'am';
+  var t = cTrans[cLg] || cTrans['am'];
+  var g = document.getElementById('cMenuGrid');
+  if (!g) return;
+  g.innerHTML = '';
+  
+  for (var i = 0; i < itm.length; i++) {
+    var label = itm[i][cLg] || itm[i].name || itm[i].am || itm[i].en || "Item";
+    var price = parseFloat(itm[i].p || itm[i].price || 0);
+    if (isNaN(price)) price = 0;
+    var outOfStock = (itm[i].stk !== null && itm[i].stk !== undefined && itm[i].stk <= 0);
+    
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mb';
+    if (outOfStock) {
+      b.style.opacity = '0.5';
+      b.innerHTML = '<b>' + label + '</b><br><span style="color:#dc2626;font-size:11px;">' + t.outOfStock + '</span>';
+      b.disabled = true;
+    } else {
+      b.innerHTML = '<b>' + label + '</b><br>' + price + ' ETB';
+      b.onclick = (function (index) { return function () { addCustItem(index); }; })(i);
+    }
+    g.appendChild(b);
+  }
+  updateCustCart();
+}
+function addCustItem(i) {
+  var srcItem = itm[i];
+  if (!srcItem) return;
+  var qIn = document.getElementById('custQtyIn');
+  var addQ = Math.max(1, parseInt(qIn ? qIn.value : 1, 10) || 1);
+  var itemId = srcItem.id || ("m_idx_" + i);
+  var price = parseFloat(srcItem.p || srcItem.price || 0);
+  if (isNaN(price)) price = 0;
+
+  var found = false;
+  for (var k = 0; k < cCart.length; k++) {
+    if (cCart[k].id === itemId && cCart[k].p === price) {
+      cCart[k].qty = (cCart[k].qty || 1) + addQ;
+      found = true; break;
+    }
+  }
+  if (!found) {
+    cCart.push({
+      id: itemId, ti: srcItem.ti || srcItem.name || srcItem.am || "",
+      am: srcItem.am || srcItem.name || srcItem.ti || "",
+      en: srcItem.en || srcItem.name || srcItem.am || "", p: price, qty: addQ
+    });
+  }
+  if (qIn) qIn.value = 1;
+  saveCart(); updateCustCart();
+}
+
+function chgCustQty(idx, delta) {
+  if (!cCart[idx]) return;
+  var newQ = (cCart[idx].qty || 1) + delta;
+  if (newQ <= 0) { remCustItem(idx); return; }
+  cCart[idx].qty = newQ;
+  saveCart(); updateCustCart();
+}
+
+function remCustItem(idx) {
+  cCart.splice(idx, 1); saveCart(); updateCustCart();
+}
+
+function saveCart() {
+  try { localStorage.setItem('cust_cart_' + custBiz + '_' + custTable, JSON.stringify(cCart)); } catch (e) {}
+}
+
+function updateCustCart() {
+  var cLgEl = document.getElementById('cLg');
+  var cLg = cLgEl ? cLgEl.value : 'am';
+  var u = document.getElementById('cCartList');
+  if (!u) return;
+  u.innerHTML = '';
+  var tot = 0;
+  for (var i = 0; i < cCart.length; i++) {
+    var q = cCart[i].qty || 1;
+    var p = parseFloat(cCart[i].p) || 0;
+    var lineTot = p * q;
+    tot += lineTot;
+    var label = cCart[i][cLg] || cCart[i].am || cCart[i].en || cCart[i].ti || "Item";
+    var li = document.createElement('li');
+    li.style.margin = '6px 0';
+    li.innerHTML = '<b>' + label + '</b> x ' + q + ' = <b>' + lineTot + '</b> ' +
+      '<button type="button" class="by" style="padding:2px 7px;margin-left:4px;" onclick="chgCustQty(' + i + ',-1)">-</button>' +
+      '<button type="button" class="bg" style="padding:2px 7px;margin-left:2px;" onclick="chgCustQty(' + i + ',1)">+</button>' +
+      '<button type="button" class="br" style="padding:2px 6px;margin-left:4px;" onclick="remCustItem(' + i + ')">❌</button>';
+    u.appendChild(li);
+  }
+  var tipVal = 0;
+  if (bizType === 'hotel') {
+    var tipEl = document.getElementById('cTipIn');
+    var rawTip = parseFloat(tipEl ? tipEl.value : 0);
+    tipVal = (!isNaN(rawTip) && rawTip > 0) ? rawTip : 0;
+  }
+  setText('cTotal', (tot + tipVal));
+}
+
+var currentAccNum = "";
+function showAccDetails() {
+  var mEl = document.getElementById('cPayMethod');
+  var m = mEl ? mEl.value : 'cash';
+  var cLgEl = document.getElementById('cLg');
+  var lang = cLgEl ? cLgEl.value : 'am';
+  var t = cTrans[lang] || cTrans['am'];
+  var box = document.getElementById('accDisplayBox');
+  var txt = document.getElementById('accNumberText');
+  if (!box || !txt) return;
+  if (m === 'cash') { box.style.display = 'none'; currentAccNum = ""; }
+  else {
+    box.style.display = 'block';
+    if (m === 'cbe') { currentAccNum = bankAcc.cbe || t.notReg; txt.innerText = "🏦 CBE: " + currentAccNum; }
+    else if (m === 'telebirr') { currentAccNum = bankAcc.tb || t.notReg; txt.innerText = "📱 Telebirr: " + currentAccNum; }
+    else if (m === 'other') { currentAccNum = bankAcc.oth || t.notReg; txt.innerText = "🏛️ Bank: " + currentAccNum; }
+  }
+}
+
+function copyAcc() {
+  if (!currentAccNum) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(currentAccNum).then(function () { alert("📋 ኮፒ ተደርጓል: " + currentAccNum); }).catch(function () { alert("📋 አካውንት: " + currentAccNum); });
+  } else { alert("📋 አካውንት: " + currentAccNum); }
+}
+
+function sendCustOrder() {
+  if (cCart.length === 0) { alert("እባክዎ መጀመሪያ ይምረጡ!"); return; }
+  var mEl = document.getElementById('cPayMethod');
+  var m = mEl ? mEl.value : 'cash';
+  var refEl = document.getElementById('cTxRef');
+  var ref = refEl ? refEl.value.trim() : '';
+  
+  var tipVal = 0;
+  if (bizType === 'hotel') {
+    var tipEl = document.getElementById('cTipIn');
+    var rawTip = parseFloat(tipEl ? tipEl.value : 0);
+    tipVal = (!isNaN(rawTip) && rawTip > 0) ? rawTip : 0;
+  }
+
+  var subTot = 0;
+  for (var k = 0; k < cCart.length; k++) {
+    subTot += (parseFloat(cCart[k].p) || 0) * (cCart[k].qty || 1);
+  }
+  var grandTot = subTot + tipVal;
+
+  if (m !== 'cash') {
+    var lowSms = ref.toLowerCase();
+    var hasBankWords = (lowSms.indexOf('etb') !== -1 || lowSms.indexOf('birr') !== -1) &&
+                       (lowSms.indexOf('transfer') !== -1 || lowSms.indexOf('credit') !== -1 || lowSms.indexOf('paid') !== -1 || lowSms.indexOf('received') !== -1 || lowSms.indexOf('የተላከ') !== -1);
+    var hasExactAmt = lowSms.indexOf(String(Math.floor(grandTot))) !== -1;
+
+    if (ref.length < 25 || !hasBankWords) {
+      alert("🚨 እባክዎ ከቴሌብር ወይም ከባንክ የመጣውን ሙሉ የማረጋገጫ SMS ኮፒ አድርገው ይለጥፉ!");
+      return;
+    }
+    if (!hasExactAmt) {
+      alert("⚠️ የከፈሉት ብር መጠን (" + grandTot + " ETB) በ SMS መልዕክቱ ውስጥ አልተገኘም! ትክክለኛውን ብር ይክፈሉ።");
+      return;
+    }
+  }
+
+  var newCode = "#ORD-" + Math.floor(1000 + Math.random() * 9000);
+  var paySummary = (m === 'cash') ? "💵 በካሽ (Cash)" : ("🏦 " + m.toUpperCase() + " (SMS ተልኳል - ማረጋገጫ ይጠብቃል)");
+  if (tipVal > 0) paySummary += " | 🎁 Tip: " + tipVal + " ETB";
+
+  var ownInjEl = document.getElementById('cOwnInjera');
+  var hasOwnInjera = ownInjEl ? ownInjEl.checked : false;
+  var tNum = parseInt(custTable, 10) || 1;
+
+  var orderData = {
+    table: tNum,
+    items: cCart,
+    payment: paySummary,
+    ref: ref,
+    orderCode: newCode,
+    tip: tipVal,
+    ownInjera: hasOwnInjera,
+    time: Date.now()
+  };
+
+  var btn = document.getElementById('sendOrdBtn');
+  if (btn) { 
+    btn.disabled = true; 
+    var cLgEl0 = document.getElementById('cLg');
+    var lang0 = cLgEl0 ? cLgEl0.value : 'am';
+    btn.innerText = (cTrans[lang0] || cTrans['am']).sending;
+  }
+
+  function onDone() {
+    showOrderSuccess(newCode, paySummary);
+    if (btn) { 
+      var cLgEl = document.getElementById('cLg');
+      var lang = cLgEl ? cLgEl.value : 'am';
+      btn.disabled = false; 
+      btn.innerText = cTrans[lang].send; 
+    }
+  }
+
+  if (isDbConfigured()) {
+    fetch(DB_URL + "/stores/" + encodeURIComponent(custBiz) + "/orders.json", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(orderData)
+    })
+    .then(function () { onDone(); })
+    .catch(function () {
+      alert("⚠️ ትዕዛዙ ላይክላውድ አልተላከም፣ ግን በስልክዎ ተቀምጧል። አስተናጋጁን ያሳውቁ።");
+      onDone();
+    });
+  } else {
+    var offlineQueue = safeParse('cust_offline_orders', []);
+    offlineQueue.push(orderData);
+    localStorage.setItem('cust_offline_orders', JSON.stringify(offlineQueue));
+    onDone();
+  }
+}
+
+function showOrderSuccess(newCode, paySummary) {
+  var cLgEl = document.getElementById('cLg');
+  var lang = cLgEl ? cLgEl.value : 'am';
+  var t = cTrans[lang] || cTrans['am'];
+
+  var rc = document.getElementById('custOrderReceipt');
+  if (rc) rc.style.display = 'block';
+  setText('lblSuccess', t.success);
+  setText('dispOrdCode', newCode);
+  setText('dispOrdPay', paySummary);
+  cCart = []; saveCart();
+  var refEl = document.getElementById('cTxRef'); if (refEl) refEl.value = "";
+  var tipEl = document.getElementById('cTipIn'); if (tipEl) tipEl.value = "0";
+  var ownInjEl = document.getElementById('cOwnInjera'); if (ownInjEl) ownInjEl.checked = false;
+  updateCustCart();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+loadMenuFromCloud();
+</script>
+</body>
+</html>
