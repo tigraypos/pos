@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tigray POS - Activation & Setup</title>
-  <link rel="manifest" href="manifest.json?v=2">
+  <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <style>
     * { box-sizing: border-box; }
@@ -275,7 +275,8 @@ function changeLanguage() {
 }
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(function() {});
+  // ✅ አስተካክሏል፦ በ GitHub Pages ላይ (Sub-path) እንዲሰራ './sw.js' ተብሏል
+  navigator.serviceWorker.register('./sw.js').catch(function() {});
 }
 
 var devId = parseInt(localStorage.getItem('sys_dev_id'), 10);

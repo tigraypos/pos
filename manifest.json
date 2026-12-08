@@ -1,8 +1,8 @@
 {
   "name": "Tigray POS",
   "short_name": "TigrayPOS",
-  "start_url": "/TigrayPOS/index.html",
-  "scope": "/TigrayPOS/",
+  "start_url": "/pos/index.html",
+  "scope": "/pos/",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
@@ -25,12 +25,6 @@
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "icon.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
     }
   ]
 }
