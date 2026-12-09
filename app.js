@@ -9,8 +9,8 @@ function safeParse(key, fallback) {
   try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
 }
 function escapeHtml(str) {
-  return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "'");
-}
+    return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
 function setText(id, text) {
   var el = document.getElementById(id);
   if (el) el.innerText = text;
@@ -933,7 +933,7 @@ function shareDailyReport() {
   var sr = 0, st = 0;
   for (var i = 0; i < sls.length; i++) { sr += sls[i].rv; st += (sls[i].tp || 0); }
   var repTxt = "📊 *Daily Report — " + bizName + "*\n📅 Date: " + new Date().toLocaleDateString() + "\n🧾 Orders: " + sls.length + "\n🎁 Tips: " + st.toFixed(1) + " ETB\n💰 Total Revenue: " + sr.toFixed(1) + " ETB";
-  window.open("https://t.me" + encodeURIComponent(window.location.href) + "&text=" + encodeURIComponent(repTxt), "_blank", "noopener,noreferrer");
+   window.open("https://t.me/share/url?url=" + encodeURIComponent(window.location.href) + "&text=" + encodeURIComponent(repTxt), "_blank", "noopener,noreferrer"); 
 }
 
 function rst() {
@@ -1025,7 +1025,7 @@ function shareReceipt() {
   if (!rc) return;
   var cleanTxt = rc.innerText || rc.textContent;
   if (navigator.share) navigator.share({ title: bizName + " Receipt", text: cleanTxt }).catch(function () {});
-  else window.open("https://t.me" + encodeURIComponent(window.location.href) + "&text=" + encodeURIComponent(cleanTxt), "_blank", "noopener,noreferrer");
+    else window.open("https://t.me/share/url?url=" + encodeURIComponent(window.location.href) + "&text=" + encodeURIComponent(cleanTxt), "_blank", "noopener,noreferrer");
 }
 // ---------- Data Backup (Export / Import) ----------
 function exportBackup() {

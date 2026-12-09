@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tigray POS - Hotel & Cafe</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
   <link rel="stylesheet" href="style.css">
   <script src="qr.js"></script>
 </head>
@@ -262,16 +264,7 @@
       📤 ዳታ መልስ (Restore)
       <input type="file" accept=".json" onchange="importBackup(event)" style="display:none;">
     </label>
-  </div>
-
   <div style="margin-top:12px;text-align:center;">
-     <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-  <button type="button" class="bb" style="padding:9px;" onclick="exportBackup()">📥 ዳታ አውርድ (Backup)</button>
-  <label class="bp" style="padding:9px;text-align:center;border-radius:8px;cursor:pointer;font-size:13px;font-weight:bold;color:#fff;">
-    📤 ዳታ መልስ (Restore)
-    <input type="file" accept=".json" onchange="importBackup(event)" style="display:none;">
-  </label>
-</div>
     <button type="button" id="settingsNavBtn" class="by" style="width:100%;padding:9px;" onclick="window.location.href='settings.html'">⚙️ የድርጅት እና PIN ቅንብር (Settings)</button>
   </div>
 </div>
@@ -293,5 +286,6 @@
 <div style="text-align:center;margin-top:20px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
 
 <script src="app.js"></script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}</script>
 </body>
 </html>
