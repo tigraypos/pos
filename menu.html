@@ -75,7 +75,6 @@
   <div style="text-align:center;margin-top:15px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
 </div>
 <script>
-// ⚠️ የራስህን ትክክለኛ የ Firebase URL እዚህ አስገባ፦
 var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
 
 function safeParse(key, fallback) {
@@ -135,7 +134,11 @@ var cTrans = {
     table: "ጠረጴዛ / Table",
     priceList: "የዋጋ ዝርዝር (Price List)",
     sending: "⏳ ...",
-    notReg: "አልተመዘገበም"
+    notReg: "አልተመዘገበም",
+    errEmpty: "እባክዎ መጀመሪያ ይምረጡ!",
+    errSms: "🚨 እባክዎ ከቴሌብር ወይም ከባንክ የመጣውን ሙሉ የማረጋገጫ SMS ኮፒ አድርገው ይለጥፉ!",
+    errAmt: "⚠️ የከፈሉት ብር መጠን ({amt} ETB) በ SMS መልዕክቱ ውስጥ አልተገኘም! ትክክለኛውን ብር ይክፈሉ።",
+    errOffline: "⚠️ ትዕዛዙ ላይክላውድ አልተላከም፣ ግን በስልክዎ ተቀምጧል። አስተናጋጁን ያሳውቁ።"
   },
   ti: {
     select: "📋 ይምረጹ (Select):",
@@ -158,7 +161,11 @@ var cTrans = {
     table: "ጠረጴዛ / Table",
     priceList: "ዝርዝር ዋጋ (Price List)",
     sending: "⏳ ...",
-    notReg: "ኣይተመዝገበን"
+    notReg: "ኣይተመዝገበን",
+    errEmpty: "በጃኹም መጀመርያ ምረጹ!",
+    errSms: "🚨 በጃኹም ካብ ቴለብር ወይ ባንክ ዝመጸ ሙሉእ ናይ ምርግጋጽ SMS ኮፒ ገይርኩም ኣብዚ ለጥፉ!",
+    errAmt: "⚠️ እቲ ዝኸፈልኩሞ ቅርሺ ({amt} ETB) ኣብቲ SMS ኣይተረኽበን! ትኽክለኛ ቅርሺ ክፈሉ።",
+    errOffline: "⚠️ ትእዛዝ ናብ ላይክላውድ ኣይተላእከን፣ ግን ኣብ ስልክኹም ተቐሚጡ ኣሎ። ንኣስተናጋጅ ኣልቕሩ።"
   },
   en: {
     select: "📋 Select:",
@@ -181,7 +188,11 @@ var cTrans = {
     table: "Table",
     priceList: "Price List",
     sending: "⏳ ...",
-    notReg: "Not registered"
+    notReg: "Not registered",
+    errEmpty: "Please select an item first!",
+    errSms: "🚨 Please paste the full confirmation SMS from Telebirr or Bank!",
+    errAmt: "⚠️ The amount you paid ({amt} ETB) was not found in the SMS! Please pay the exact amount.",
+    errOffline: "⚠️ Order not sent to cloud, but saved on your phone. Please inform the waiter."
   }
 };
 
@@ -238,8 +249,11 @@ function updateMenuLanguage() {
   }
 
   var isFoodBiz = (bizType === 'hotel' || bizType === 'univ');
+  var isUniv = (bizType === 'univ');
+  
   var injSec = document.getElementById('injeraSection');
-  if (injSec) injSec.style.display = isFoodBiz ? 'block' : 'none';
+  if (injSec) injSec.style.display = isUniv ? 'block' : 'none';
+  
   var tipSection = document.getElementById('tipSection');
   if (tipSection) tipSection.style.display = (bizType === 'hotel') ? 'block' : 'none';
   
@@ -379,7 +393,11 @@ function copyAcc() {
 }
 
 function sendCustOrder() {
-  if (cCart.length === 0) { alert("እባክዎ መጀመሪያ ይምረጡ!"); return; }
+  var cLgEl = document.getElementById('cLg');
+  var lang = cLgEl ? cLgEl.value : 'am';
+  var t = cTrans[lang] || cTrans['am'];
+
+  if (cCart.length === 0) { alert(t.errEmpty); return; }
   var mEl = document.getElementById('cPayMethod');
   var m = mEl ? mEl.value : 'cash';
   var refEl = document.getElementById('cTxRef');
@@ -398,18 +416,15 @@ function sendCustOrder() {
   }
   var grandTot = subTot + tipVal;
 
+  // 👇 Regex ማረጋገጫ
   if (m !== 'cash') {
     var lowSms = ref.toLowerCase();
-    var hasBankWords = (lowSms.indexOf('etb') !== -1 || lowSms.indexOf('birr') !== -1) &&
-                       (lowSms.indexOf('transfer') !== -1 || lowSms.indexOf('credit') !== -1 || lowSms.indexOf('paid') !== -1 || lowSms.indexOf('received') !== -1 || lowSms.indexOf('የተላከ') !== -1);
-    var hasExactAmt = lowSms.indexOf(String(Math.floor(grandTot))) !== -1;
+    var hasBankName = /cbe|telebirr|awash|dashen|abyssinia|berhan|zemen|mpesa/i.test(lowSms);
+    var hasTxWord = /transfer|credited|debited|paid|received|transaction|ref|sms|የተላከ|ደርሶኛል/i.test(lowSms);
+    var hasAmt = lowSms.indexOf(String(Math.floor(grandTot))) !== -1;
 
-    if (ref.length < 25 || !hasBankWords) {
-      alert("🚨 እባክዎ ከቴሌብር ወይም ከባንክ የመጣውን ሙሉ የማረጋገጫ SMS ኮፒ አድርገው ይለጥፉ!");
-      return;
-    }
-    if (!hasExactAmt) {
-      alert("⚠️ የከፈሉት ብር መጠን (" + grandTot + " ETB) በ SMS መልዕክቱ ውስጥ አልተገኘም! ትክክለኛውን ብር ይክፈሉ።");
+    if (!(hasBankName && hasTxWord && hasAmt)) {
+      alert("🚨 እባክዎ ትክክለኛውን የባንክ SMS ያስገቡ! (የባንክ ስም፣ የግብይት ቁጥር እና ትክክለኛው የብር መጠን መኖር አለባቸው)");
       return;
     }
   }
@@ -434,21 +449,11 @@ function sendCustOrder() {
   };
 
   var btn = document.getElementById('sendOrdBtn');
-  if (btn) { 
-    btn.disabled = true; 
-    var cLgEl0 = document.getElementById('cLg');
-    var lang0 = cLgEl0 ? cLgEl0.value : 'am';
-    btn.innerText = (cTrans[lang0] || cTrans['am']).sending;
-  }
+  if (btn) { btn.disabled = true; btn.innerText = t.sending; }
 
   function onDone() {
     showOrderSuccess(newCode, paySummary);
-    if (btn) { 
-      var cLgEl = document.getElementById('cLg');
-      var lang = cLgEl ? cLgEl.value : 'am';
-      btn.disabled = false; 
-      btn.innerText = cTrans[lang].send; 
-    }
+    if (btn) { btn.disabled = false; btn.innerText = t.send; }
   }
 
   if (isDbConfigured()) {
@@ -459,7 +464,7 @@ function sendCustOrder() {
     })
     .then(function () { onDone(); })
     .catch(function () {
-      alert("⚠️ ትዕዛዙ ላይክላውድ አልተላከም፣ ግን በስልክዎ ተቀምጧል። አስተናጋጁን ያሳውቁ።");
+      alert(t.errOffline);
       onDone();
     });
   } else {
@@ -479,7 +484,18 @@ function showOrderSuccess(newCode, paySummary) {
   if (rc) rc.style.display = 'block';
   setText('lblSuccess', t.success);
   setText('dispOrdCode', newCode);
-  setText('dispOrdPay', paySummary);
+  
+  var payMsg = paySummary;
+  if (bizType === 'univ' && paySummary.indexOf('Cash') !== -1) {
+    var cashMsg = lang === 'ti' ? "💵 ብካሽ ስለተመረጸ በጃኹም ናብ ካሸር ኪዱ ክፈሉ!" : 
+                  (lang === 'en' ? "💵 Since you selected Cash, please proceed to the cashier to pay!" : 
+                  "💵 በካሽ ስለመረጡ እባክዎ ወደ ካሸሩ ሄደው ይክፈሉ!");
+    payMsg += "<br><br><span style='color:#dc2626;font-weight:bold;'>" + cashMsg + "</span>";
+  }
+  var payEl = document.getElementById('dispOrdPay');
+  if (payEl) payEl.innerHTML = payMsg;
+  else setText('dispOrdPay', payMsg);
+
   cCart = []; saveCart();
   var refEl = document.getElementById('cTxRef'); if (refEl) refEl.value = "";
   var tipEl = document.getElementById('cTipIn'); if (tipEl) tipEl.value = "0";

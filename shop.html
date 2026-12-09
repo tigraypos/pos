@@ -716,9 +716,10 @@ function sendShopSupport() {
 }
 
 function drShopQR() {
-  var href = window.location.href;
-  var baseUrl = href.startsWith("http") ? href.substring(0, href.lastIndexOf("/") + 1) : "https://tigraypos.app";
+  // 👇 እዚህ ጋር የእርስዎን ትክክለኛ የ GitHub Pages አድራሻ ያስገቡ
+  var baseUrl = "https://tigraypos.github.io/pos/"; 
   var qrUrl = baseUrl + 'menu.html?biz=' + encodeURIComponent(bizId) + '&table=0';
+  
   var canvas = document.getElementById('qrCanvas');
   if (canvas && typeof QRious === 'function') {
     new QRious({ element: canvas, value: qrUrl, size: 230 });

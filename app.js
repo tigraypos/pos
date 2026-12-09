@@ -20,7 +20,14 @@ function isDbReady() {
 }
 function isDrinkName(name) {
   var s = String(name || "").toLowerCase();
-  var drinks = ["ቢራ", "ማይ", "ውሃ", "ቡን", "ቡና", "ሻይ", "ሻሂ", "ለስላሳ", "ኮካ", "ፋንታ", "ስፕራይት", "ሚሪንዳ", "ፔፕሲ", "ጭማቂ", "ጁስ", "ወይን", "ጠጅ", "አረቄ", "ውስኪ", "ማኪያቶ", "ካፑቺኖ", "ወተት", "beer", "water", "coffee", "tea", "juice", "soda", "coca", "pepsi", "wine", "milk", "macchiato", "drink"];
+  var drinks = [
+    "ቢራ", "ማይ", "ውሃ", "ቡን", "ቡና", "ሻይ", "ሻሂ", "ለስላሳ", "ኮካ", "ፋንታ", "ስፕራይት", "ሚሪንዳ", 
+    "ፔፕሲ", "ጭማቂ", "ጁስ", "ወይን", "ጠጅ", "አረቄ", "ውስኪ", "ማኪያቶ", "ካፑቺኖ", "ወተት", "መስተ",
+    "ቲ", "ቴ", "ሌሞን", "አቮካዶ", "ማንጎ", "ፓፓያ", "ስትሮቤሪ", "ኮክቴል", "ሞሂቶ", 
+    "beer", "water", "coffee", "tea", "juice", "soda", "coca", "pepsi", "wine", "milk", 
+    "macchiato", "drink", "lemon", "avocado", "mango", "papaya", "strawberry", "cocktail", 
+    "mojito", "smoothie", "shake", "espresso", "latte", "cappuccino", "sprite", "fanta"
+  ];
   for (var i = 0; i < drinks.length; i++) {
     if (s.indexOf(drinks[i]) !== -1) return true;
   }
@@ -146,13 +153,27 @@ var tx = {
     qtyLbl: "🔢 Qty:", kitTktBtn: "🖨️ Print Kitchen Ticket"
   }
 };
-function playOrderBeep() {
+function playOrderBeep(type) {
   try {
     var ctx = new (window.AudioContext || window.webkitAudioContext)();
     var osc = ctx.createOscillator(), gain = ctx.createGain();
-    osc.type = "sine"; osc.frequency.setValueAtTime(880, ctx.currentTime); osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.15);
-    gain.gain.setValueAtTime(0.3, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
-    osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.4);
+    osc.connect(gain); gain.connect(ctx.destination);
+    
+    if (type === 'injera') {
+      osc.type = "square"; 
+      osc.frequency.setValueAtTime(1200, ctx.currentTime); 
+      osc.frequency.setValueAtTime(1500, ctx.currentTime + 0.2);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime); 
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+      osc.start(); osc.stop(ctx.currentTime + 0.4);
+    } else {
+      osc.type = "sine"; 
+      osc.frequency.setValueAtTime(880, ctx.currentTime); 
+      osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime); 
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+      osc.start(); osc.stop(ctx.currentTime + 0.4);
+    }
   } catch (e) {}
 }
 
@@ -224,8 +245,10 @@ function renderWaiterAlerts() {
   var box = document.getElementById("waiterAlertBox");
   if (!box) return;
   var htmls = [];
+
+  // 1. የእንጀራ ማሳወቂያ (ለዩኒቨርስቲ ብቻ)
   Object.keys(injeraAlerts).forEach(function (tNum) {
-    if (injeraAlerts[tNum] && isMyTable(parseInt(tNum, 10))) {
+    if (injeraAlerts[tNum] && isMyTable(parseInt(tNum, 10)) && bizType === 'univ') {
       var injTxt = lg === "ti" ? "እንጀራ ሒዞም ኣለዉ! ኬድካ ተቐበል 🫓" : (lg === "en" ? "Brought own Injera! Go collect 🫓" : "እንጀራ ይዘዋል! ሄደህ ተቀበል 🫓");
       var doneTxt = lg === "ti" ? "✅ ተወሲዱ" : (lg === "en" ? "✅ Collected" : "✅ ተወስዷል");
       htmls.push('<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
@@ -233,12 +256,21 @@ function renderWaiterAlerts() {
         '<button type="button" class="bg" style="padding:4px 8px;font-size:11px;" onclick="collectInjera(' + tNum + ')">' + doneTxt + '</button></div>');
     }
   });
+
+  // 2. የኩሽና ማሳወቂያ (ምግብ ደርሷል)
   Object.keys(kitchenStatus).forEach(function (tNum) {
     if (kitchenStatus[tNum] === "ready" && ord[tNum] && isMyTable(parseInt(tNum, 10))) {
-      var rdyTxt = lg === "ti" ? "ምግቢ ኩሽና በጺሑ ኣሎ — ውሰድ!" : (lg === "en" ? "Food is ready in kitchen!" : "ምግብ ኩሽና ደርሷል — ውሰድ!");
-      htmls.push('<div style="color:#15803d;font-weight:bold;">🔔 ' + tx[lg].tw + ' ' + tNum + ' ' + rdyTxt + '</div>');
+      var hasFood = ord[tNum].some(function(item) { 
+        return item.cat !== "drink" && !isDrinkName(item.am || item.ti); 
+      });
+      if (hasFood) {
+        var rdyTxt = lg === "ti" ? "ምግቢ ኩሽና በጺሑ ኣሎ — ውሰድ!" : (lg === "en" ? "Food is ready in kitchen!" : "ምግብ ኩሽና ደርሷል — ውሰድ!");
+        htmls.push('<div style="color:#15803d;font-weight:bold;">🔔 ' + tx[lg].tw + ' ' + tNum + ' ' + rdyTxt + '</div>');
+      }
     }
   });
+
+  // 3. የመጠጥ ማሳወቂያ (ወደ አስተናጋጅ ብቻ)
   Object.keys(ord).forEach(function (tNum) {
     if (ord[tNum] && isMyTable(parseInt(tNum, 10))) {
       var drinks = ord[tNum].filter(function (x) { return x.cat === "drink" || isDrinkName(x.am || x.ti); });
@@ -249,9 +281,11 @@ function renderWaiterAlerts() {
       }
     }
   });
+
   if (htmls.length > 0) { box.style.display = "block"; box.innerHTML = htmls.join(""); }
   else { box.style.display = "none"; }
 }
+
 function collectInjera(tNum) {
   delete injeraAlerts[tNum];
   localStorage.setItem("hinjera", JSON.stringify(injeraAlerts));
@@ -331,8 +365,10 @@ function renderKitchen() {
 
   activeTables.forEach(function (tNum) {
     if (kitchenStatus[tNum] === "pending_pay") return;
+    
     var foods = ord[tNum].filter(function (x) { return x.cat !== "drink" && !isDrinkName(x.am || x.ti); });
-    if (foods.length === 0) return;
+    
+    if (foods.length === 0) return; 
     hasFood = true;
 
     var st = kitchenStatus[tNum] || "new";
@@ -340,13 +376,16 @@ function renderKitchen() {
     card.style.cssText = "background:#fffbeb;border:2px solid #f59e0b;padding:12px;border-radius:10px;margin-bottom:10px;";
     var itemsHtml = foods.map(function (f) { return "<li><b>" + escapeHtml(f[lg] || f.am) + "</b> x " + (f.qty || 1) + "</li>"; }).join("");
     var injMsg = lg === "ti" ? "🚨 ዓሚል ናይ ባዕሉ እንጀራ ሒዙ ኣሎ 🫓" : (lg === "en" ? "🚨 Customer brought own Injera 🫓" : "🚨 ደንበኛው የራሱን እንጀራ ይዟል 🫓");
-    var injTag = injeraAlerts[tNum]
+    
+    var injTag = (bizType === 'univ' && injeraAlerts[tNum])
       ? '<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;margin:6px 0;">' + injMsg + '</div>'
       : "";
 
+    var codeTag = ordCodes[tNum] ? ' <span style="font-size:12px;background:#fef08a;color:#854d0e;padding:2px 6px;border-radius:4px;">🔖 ' + escapeHtml(ordCodes[tNum]) + '</span>' : '';
+
     card.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;">' +
-        '<b style="font-size:16px;color:#0f172a;">📍 ' + d.tw + ' ' + tNum + '</b>' +
+        '<b style="font-size:16px;color:#0f172a;">📍 ' + d.tw + ' ' + tNum + codeTag + '</b>' +
         '<span style="font-size:12px;font-weight:bold;color:#0284c7;">' + (st === "ready" ? d.kitReady : (st === "cooking" ? d.kitCooking : d.kitNew)) + '</span>' +
       '</div>' + injTag +
       '<ul style="margin:6px 0;padding-left:20px;font-size:14px;">' + itemsHtml + '</ul>' +
@@ -367,21 +406,34 @@ function setKitchenStatus(tNum, status) {
   kitchenStatus[tNum] = status;
   localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
   renderKitchen(); drT(); renderQuickOrders(); renderWaiterAlerts();
-  if (status === "ready") { playOrderBeep(); msg("🔔 " + tx[lg].tw + " " + tNum + " — " + tx[lg].kitReady); }
+  if (status === "ready") { playOrderBeep('normal'); msg("🔔 " + tx[lg].tw + " " + tNum + " — " + tx[lg].kitReady); }
   else { msg("🔥 " + tx[lg].tw + " " + tNum + " — " + tx[lg].kitCooking); }
 }
 
 function printKitchenTicket(tNum) {
   if (!tNum || !ord[tNum]) return;
+  
   var tm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   var lines = ord[tNum].map(function (item) {
     return "<div><b>" + escapeHtml(item[lg] || item.am) + " x " + (item.qty || 1) + "</b></div>";
   }).join("");
-  var inj = injeraAlerts[tNum] ? "<hr><b>🚨 Own Injera / የራሱ እንጀራ!</b>" : "";
+  
+  var inj = (bizType === 'univ' && injeraAlerts[tNum]) 
+    ? "<hr><div style='text-align:center;font-size:16px;color:#dc2626;'><b>🚨 የደንበኛ እንጀራ!</b><br>በእንጀራው ላይ ይህን ኮድ ያስቀምጡ 👇</div>" 
+    : "";
+    
+  var codeHtml = ordCodes[tNum] 
+    ? "<h1 style='text-align:center;margin:10px 0;padding:8px;border:2px dashed #000;background:#fef08a;'>🔖 " + escapeHtml(ordCodes[tNum]) + "</h1>" 
+    : "";
+
   var win = window.open("", "_blank", "width=320,height=450");
   win.document.write("<html><head><title>Kitchen Ticket</title><style>body{font-family:monospace;padding:10px;font-size:14px;}hr{border:1px dashed #000;}</style></head><body>" +
-    "<center><b>🍳 KITCHEN TICKET</b><br>" + escapeHtml(tx[lg].tw) + " " + tNum + " | " + tm + "</center><hr>" + lines + inj + "</body></html>");
-  win.document.close(); win.focus(); win.print();
+    "<center><b>🍳 KITCHEN TICKET</b><br>" + escapeHtml(tx[lg].tw) + " " + tNum + " | " + tm + "</center>" + 
+    codeHtml + inj +
+    "<hr>" + lines + "</body></html>");
+  win.document.close(); 
+  win.focus(); 
+  win.print();
 }
 
 function opT(id) {
@@ -413,6 +465,17 @@ function opT(id) {
 
   var pBox = document.getElementById("payInfoBox");
   var smsBox = document.getElementById("smsVerifyBox");
+  // 👇 አዲሱ የካሽ ማሳሰቢያ ኮድ
+var cashAlertBox = document.getElementById("cashAlertBox");
+if (cashAlertBox) {
+  if (payNotes[id] && payNotes[id].indexOf("Cash") !== -1) {
+    cashAlertBox.style.display = "block";
+    cashAlertBox.innerHTML = "💵 ይህ ትዕዛዝ በካሽ ነው! ደንበኛው እስኪመጣ ይጠብቁ። (ክፍያ ካልተፈጸመ ወደ ኩሽና አይላኩ)";
+  } else {
+    cashAlertBox.style.display = "none";
+  }
+}
+// 👆 እስከዚህ ድረስ
   if (payNotes[id]) {
     if (pBox) { pBox.style.display = "block"; pBox.innerText = "💳 " + payNotes[id]; }
     if (smsBox) smsBox.style.display = payRefs[id] ? "block" : "none";
@@ -457,9 +520,42 @@ function approveBankPayment() {
   localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
   payNotes[cId] = "✅ Verified by Cashier";
   localStorage.setItem("hpay", JSON.stringify(payNotes));
-  playOrderBeep();
+  playOrderBeep('normal');
   msg("✅");
   drT(); renderQuickOrders(); renderKitchen(); opT(cId);
+}
+
+function rejectOrder(id) {
+  if (!id || !ord[id]) return;
+  if (currentRole !== "owner" && currentRole !== "cashier") {
+    alert("❌ ይህንን ማድረግ የሚችለው ካሸር ወይም ባለቤት ብቻ ነው!");
+    return;
+  }
+  if (!confirm("ይህን ትዕዛዝ በእርግጥ ውድቅ ማድረግ ይፈልጋሉ?")) return;
+
+  var removedItems = ord[id];
+  for (var i = 0; i < removedItems.length; i++) {
+    var origItem = itm.find(function(x) { return x.id === removedItems[i].id; });
+    if (origItem && origItem.stk !== null && origItem.stk !== undefined) {
+      origItem.stk += (removedItems[i].qty || 1);
+    }
+  }
+  localStorage.setItem("hm", JSON.stringify(itm));
+  
+  delete ord[id]; delete ordCodes[id]; delete payNotes[id]; delete payRefs[id]; 
+  delete lockedTips[id]; delete injeraAlerts[id]; delete kitchenStatus[id];
+  
+  localStorage.setItem("ho", JSON.stringify(ord));
+  localStorage.setItem("hcodes", JSON.stringify(ordCodes));
+  localStorage.setItem("hpay", JSON.stringify(payNotes));
+  localStorage.setItem("hrefs", JSON.stringify(payRefs));
+  localStorage.setItem("htips", JSON.stringify(lockedTips));
+  localStorage.setItem("hinjera", JSON.stringify(injeraAlerts));
+  localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
+  
+  msg("✅ ትዕዛዙ ውድቅ ተደርጓል!");
+  sh("hB");
+  drT(); renderQuickOrders(); renderWaiterAlerts(); renderKitchen();
 }
 
 function adI(i) {
@@ -631,8 +727,10 @@ function pay() {
   localStorage.setItem("hs", JSON.stringify(sls));
 
   var rc = document.getElementById("rC");
+  var codeTag = ordCodes[cId] ? "<br><b>🔖 Code: " + escapeHtml(ordCodes[cId]) + "</b>" : "";
+  var d = tx[lg];
   if (rc) {
-    rc.innerHTML = '<center><b>*** ' + escapeHtml(bizName) + ' ***</b><br>' + escapeHtml(tx[lg].tw) + ' ' + cId + ' (' + pMode.toUpperCase() + ') | ' + escapeHtml(tm) + '</center><hr>' + lh + '<hr>Sub: ' + s + '<br>Tax: ' + v.toFixed(1) + '<br>Discount: -' + disc + '<br>Tip: ' + tp + '<br><b>TOTAL: ' + gt.toFixed(1) + ' ETB</b>';
+    rc.innerHTML = '<center><b>*** ' + escapeHtml(bizName) + ' ***</b><br>' + escapeHtml(d.tw) + ' ' + cId + ' (' + pMode.toUpperCase() + ') | ' + escapeHtml(tm) + codeTag + '</center><hr>' + lh + '<hr>' + d.sub + ': ' + s + '<br>' + d.tax + ': ' + v.toFixed(1) + '<br>' + d.disc + ': -' + disc + '<br>' + d.tip + ': ' + tp + '<br><b>' + d.grand + ': ' + gt.toFixed(1) + ' ETB</b>';
   }
 
   delete ord[cId]; delete payNotes[cId]; delete payRefs[cId]; delete ordCodes[cId]; delete lockedTips[cId]; delete injeraAlerts[cId]; delete kitchenStatus[cId];
@@ -647,6 +745,42 @@ function pay() {
   renderWaiterAlerts();
   sh("cB");
 }
+
+// ---------- Data Backup ----------
+function exportBackup() {
+  var data = {
+    roomsData: roomsData, ord: ord, payNotes: payNotes, payRefs: payRefs,
+    ordCodes: ordCodes, lockedTips: lockedTips, injeraAlerts: injeraAlerts,
+    kitchenStatus: kitchenStatus, auditLog: auditLog, sls: sls, hst: hst,
+    itemCounts: itemCounts, itm: itm
+  };
+  var dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data));
+  var dlAnchorElem = document.createElement('a');
+  dlAnchorElem.setAttribute("href", dataStr);
+  dlAnchorElem.setAttribute("download", "tigray_pos_backup_" + new Date().toISOString().slice(0,10) + ".json");
+  dlAnchorElem.click();
+  msg("✅ Backup Downloaded!");
+}
+
+function importBackup(event) {
+  var file = event.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var data = JSON.parse(e.target.result);
+      if (data.itm) { itm = data.itm; localStorage.setItem("hm", JSON.stringify(itm)); }
+      if (data.ord) { ord = data.ord; localStorage.setItem("ho", JSON.stringify(ord)); }
+      if (data.roomsData) { roomsData = data.roomsData; localStorage.setItem("hrooms", JSON.stringify(roomsData)); }
+      if (data.sls) { sls = data.sls; localStorage.setItem("hs", JSON.stringify(sls)); }
+      // ... ሌሎች ዳታዎችንም እንዲሁ መመለስ ይቻላል
+      alert("✅ ዳታው በተሳካ ሁኔታ ተመልሷል! ገጹን አድስ።");
+      location.reload();
+    } catch(err) { alert("❌ የተሳሳተ ፋይል!"); }
+  };
+  reader.readAsText(file);
+}
+
 // ---------- Rooms ----------
 function drRooms() {
   var g = document.getElementById("roomsGrid");
@@ -818,12 +952,19 @@ function aFd() {
   var p = parseFloat(document.getElementById("fP")?.value);
   var stkRaw = (document.getElementById("fStk")?.value || "").trim();
   var stk = stkRaw === "" ? null : Math.max(0, parseInt(stkRaw, 10));
-  var cat = isDrinkName(n) ? "drink" : "food";
+  
+  var catSel = document.getElementById("fCat");
+  var cat = catSel ? catSel.value : (isDrinkName(n) ? "drink" : "food");
 
   if (!n || isNaN(p) || p <= 0) { alert("Enter valid name and price!"); return; }
   itm.push({ id: "itm_" + Date.now(), ti: n, am: n, en: n, p: p, stk: stk, cat: cat });
   localStorage.setItem("hm", JSON.stringify(itm));
-  document.getElementById("fN").value = ""; document.getElementById("fP").value = ""; document.getElementById("fStk").value = "";
+  
+  document.getElementById("fN").value = ""; 
+  document.getElementById("fP").value = ""; 
+  document.getElementById("fStk").value = "";
+  if(document.getElementById("fCat")) document.getElementById("fCat").value = "food";
+  
   drM(); syncHotelOnline(); msg("✅");
 }
 
@@ -858,15 +999,12 @@ function drQ() {
       sel.appendChild(opt);
     }
   }
+
   var tblNum = sel ? sel.value : "1";
-  var href = window.location.href;
-  var qrUrl = "";
-  if (href.startsWith("http")) {
-    var baseUrl = href.substring(0, href.lastIndexOf("/") + 1);
-    qrUrl = baseUrl + "menu.html?biz=" + encodeURIComponent(bizId) + "&table=" + encodeURIComponent(tblNum);
-  } else {
-    qrUrl = "https://tigraypos.app" + encodeURIComponent(bizId) + "&table=" + encodeURIComponent(tblNum);
-  }
+  
+  // 👇 አዲሱ የ QR አድራሻ ኮድ
+  var baseUrl = "https://tigraypos.github.io/pos/";
+  var qrUrl = baseUrl + "menu.html?biz=" + encodeURIComponent(bizId) + "&table=" + encodeURIComponent(tblNum);
 
   var canvas = document.getElementById("qrCanvas");
   if (canvas && typeof QRious === "function") {
@@ -874,8 +1012,7 @@ function drQ() {
   }
   setText("qText", "📍 " + tx[lg].tw + " " + tblNum + " — Scan to Order!");
 }
-
-function printReceipt() {
+  function printReceipt() {
   var rc = document.getElementById("rC");
   if (!rc) return;
   var win = window.open("", "_blank", "width=350,height=550");
@@ -889,6 +1026,46 @@ function shareReceipt() {
   var cleanTxt = rc.innerText || rc.textContent;
   if (navigator.share) navigator.share({ title: bizName + " Receipt", text: cleanTxt }).catch(function () {});
   else window.open("https://t.me" + encodeURIComponent(window.location.href) + "&text=" + encodeURIComponent(cleanTxt), "_blank", "noopener,noreferrer");
+}
+// ---------- Data Backup (Export / Import) ----------
+function exportBackup() {
+  var backupData = {
+    roomsData: roomsData, ord: ord, payNotes: payNotes, payRefs: payRefs,
+    ordCodes: ordCodes, lockedTips: lockedTips, injeraAlerts: injeraAlerts,
+    kitchenStatus: kitchenStatus, auditLog: auditLog, sls: sls, hst: hst,
+    itemCounts: itemCounts, itm: itm, processedOrders: processedOrders,
+    usedRefs: usedRefs
+  };
+  var dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData));
+  var dlAnchorElem = document.createElement('a');
+  dlAnchorElem.setAttribute("href", dataStr);
+  dlAnchorElem.setAttribute("download", "TigrayPOS_Backup_" + new Date().toISOString().slice(0,10) + ".json");
+  dlAnchorElem.click();
+  msg("✅ ዳታው በተሳካ ሁኔታ ወርዷል!");
+}
+
+function importBackup(event) {
+  var file = event.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var data = JSON.parse(e.target.result);
+      if (data.itm) { itm = data.itm; localStorage.setItem("hm", JSON.stringify(itm)); }
+      if (data.ord) { ord = data.ord; localStorage.setItem("ho", JSON.stringify(ord)); }
+      if (data.roomsData) { roomsData = data.roomsData; localStorage.setItem("hrooms", JSON.stringify(roomsData)); }
+      if (data.sls) { sls = data.sls; localStorage.setItem("hs", JSON.stringify(sls)); }
+      if (data.hst) { hst = data.hst; localStorage.setItem("hh", JSON.stringify(hst)); }
+      if (data.payNotes) { payNotes = data.payNotes; localStorage.setItem("hpay", JSON.stringify(payNotes)); }
+      if (data.payRefs) { payRefs = data.payRefs; localStorage.setItem("hrefs", JSON.stringify(payRefs)); }
+      if (data.ordCodes) { ordCodes = data.ordCodes; localStorage.setItem("hcodes", JSON.stringify(ordCodes)); }
+      if (data.itemCounts) { itemCounts = data.itemCounts; localStorage.setItem("hcounts", JSON.stringify(itemCounts)); }
+      
+      alert("✅ ዳታው በተሳካ ሁኔታ ተመልሷል! አፑ አሁን ይዘመናል።");
+      location.reload();
+    } catch(err) { alert("❌ የተሳሳተ የባክአፕ ፋይል ነው!"); }
+  };
+  reader.readAsText(file);
 }
 // ---------- Cloud Sync & Live Orders ----------
 function syncHotelOnline() {
@@ -959,7 +1136,8 @@ function fetchCloudOrders() {
         if (o.orderCode) ordCodes[tbl] = o.orderCode;
         if (o.payment) payNotes[tbl] = o.payment + fraudAlert;
         if (o.ref) payRefs[tbl] = o.ref;
-        if (o.ref && !kitchenStatus[tbl]) kitchenStatus[tbl] = "pending_pay";
+       // 👇 የካሽ ሆነ የባንክ ሁሉም ትዕዛዝ መጀመሪያ ወደ ኩሽና እንዳይሄድ pending_pay ይሁን
+if (!kitchenStatus[tbl]) kitchenStatus[tbl] = "pending_pay";
         if (o.tip && o.tip > 0) lockedTips[tbl] = (lockedTips[tbl] || 0) + parseFloat(o.tip);
 
         processedOrders[key] = true;
@@ -972,7 +1150,16 @@ function fetchCloudOrders() {
         localStorage.setItem("hcodes", JSON.stringify(ordCodes)); localStorage.setItem("hpay", JSON.stringify(payNotes));
         localStorage.setItem("hrefs", JSON.stringify(payRefs)); localStorage.setItem("htips", JSON.stringify(lockedTips));
         localStorage.setItem("hproc", JSON.stringify(processedOrders));
-        playOrderBeep(); msg("🔔");
+        
+        var hasInjeraNow = Object.keys(injeraAlerts).length > 0;
+        if (hasInjeraNow) {
+          playOrderBeep('injera');
+          msg("🚨 አዲስ ትዕዛዝ (እንጀራ ይዞ መጥቷል!)");
+        } else {
+          playOrderBeep('normal');
+          msg("🔔");
+        }
+        
         drT(); renderQuickOrders(); renderWaiterAlerts(); renderKitchen();
         if (cId) opT(cId);
       }

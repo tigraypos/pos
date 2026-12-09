@@ -73,7 +73,6 @@
 <div id="hotelAlertBanner" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;padding:8px;border-radius:8px;margin-bottom:8px;font-size:12px;font-weight:bold;"></div>
 
 <!-- 5. Tables View (hB) -->
-<!-- 5. Tables View (hB) -->
 <div id="hB">
   <div class="owner-only" style="display:none;background:#fff;padding:8px 12px;border-radius:10px;margin-bottom:8px;border:1px solid #cbd5e1;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
     <div style="display:flex;align-items:center;gap:6px;">
@@ -92,6 +91,22 @@
   </div>
   <div class="grid" id="tbls"></div>
 </div>
+
+<!-- 6. Kitchen Orders (kB) -->
+<div id="kB" class="box">
+  <button type="button" class="by" style="float:right" onclick="sh('hB')">❌</button>
+  <h3 id="kitTitle" style="margin:0">🍳 የኩሽና ትዕዛዞች</h3>
+  <p id="kitSub" style="font-size:12px;color:#64748b;margin-top:4px;">ወጥ ሰሪው ስልክ ከሌለው ካሸሩ እዚህ እያየ ወይም ቲኬት እያተመ መስጠት ይችላል።</p>
+  <div id="kitchenOrdersList"></div>
+</div>
+
+<!-- 7. Rooms View (rmB) -->
+<div id="rmB" class="box">
+  <button type="button" class="by" style="float:right" onclick="sh('hB')">❌</button>
+  <h3 id="rmListTitle" style="margin:0 0 10px 0;">🛏️ የመኝታ ክፍሎች</h3>
+  <div class="grid" id="roomsGrid"></div>
+</div>
+
 <!-- 8. Room Form (rmFormBox) -->
 <div id="rmFormBox" class="box">
   <button type="button" class="by" style="float:right" onclick="sh('rmB')">❌</button>
@@ -128,6 +143,7 @@
     <button type="button" id="chkInBtn" class="bg" style="width:100%;padding:11px;" onclick="bookRoom()">✅ ክፍሉን አስይዝ (Check-in)</button>
   </div>
 </div>
+
 <!-- 9. Order View (oB) -->
 <div id="oB" class="box">
   <button type="button" class="by" style="float:right" onclick="sh('hB')">❌</button>
@@ -135,7 +151,7 @@
   <div id="ordCodeBadge" style="background:#fef3c7;color:#92400e;padding:6px;border-radius:6px;margin-top:6px;font-size:12px;font-weight:bold;display:none;"></div>
   <div id="kitchenStatusBadge" style="background:#e0f2fe;color:#0369a1;padding:6px;border-radius:6px;margin-top:6px;font-size:12px;font-weight:bold;display:none;"></div>
   <div id="payInfoBox" style="background:#e0f2fe;color:#0369a1;padding:8px;border-radius:6px;margin-top:6px;font-size:12px;display:none;"></div>
-
+<div id="cashAlertBox" style="display:none;background:#fee2e2;border:2px solid #ef4444;color:#b91c1c;padding:8px;border-radius:6px;margin-top:6px;font-size:12px;font-weight:bold;"></div>
   <div id="smsVerifyBox" style="display:none;background:#fffbeb;border:2px solid #f59e0b;padding:10px;border-radius:8px;margin-top:6px;">
     <div id="smsBoxTitle" style="font-size:12px;font-weight:bold;color:#92400e;margin-bottom:4px;">📩 ደንበኛው የላከው የክፍያ SMS፦</div>
     <div id="custSentSmsView" style="background:#fff;padding:8px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px;color:#0f172a;margin-bottom:8px;white-space:pre-wrap;"></div>
@@ -180,6 +196,7 @@
     </div>
   </div>
 
+  <button type="button" class="br" style="width:100%;padding:10px;margin-bottom:5px;" onclick="rejectOrder(cId)">❌ ትዕዛዙን ውድቅ አድርግ (Reject)</button>
   <button type="button" id="pB" class="bg cashier-plus" style="width:100%;padding:10px" onclick="pay()">💰 ተከፍሏል (ደረሰኝ)</button>
 </div>
 
@@ -202,6 +219,10 @@
     <input type="number" id="fP" class="inp" placeholder="ዋጋ (Price)">
     <input type="number" id="fStk" class="inp" placeholder="ብዛት (Stock - ካለው)">
   </div>
+  <select id="fCat" class="inp">
+    <option value="food">🍲 ምግብ (Food)</option>
+    <option value="drink">🥤 መጠጥ (Drink / መስተ)</option>
+  </select>
   <button type="button" id="sFB" class="bg" style="width:100%;padding:10px" onclick="aFd()">💾 መዝግብ</button>
   <ul id="mL" style="padding:0;list-style:none;margin-top:8px"></ul>
 </div>
@@ -235,7 +256,22 @@
   <p><span id="gLb">ጠቅላላ የተጠራቀመ ገቢ</span>: <b id="gTot" style="color:#1e293b">0</b></p>
   <ul id="hList" style="padding-left:18px;font-size:13px;color:#475569"></ul>
 
+  <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+    <button type="button" class="bb" style="padding:9px;" onclick="exportBackup()">📥 ዳታ አውርድ (Backup)</button>
+    <label class="bp" style="padding:9px;text-align:center;border-radius:8px;cursor:pointer;font-size:13px;font-weight:bold;color:#fff;">
+      📤 ዳታ መልስ (Restore)
+      <input type="file" accept=".json" onchange="importBackup(event)" style="display:none;">
+    </label>
+  </div>
+
   <div style="margin-top:12px;text-align:center;">
+     <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+  <button type="button" class="bb" style="padding:9px;" onclick="exportBackup()">📥 ዳታ አውርድ (Backup)</button>
+  <label class="bp" style="padding:9px;text-align:center;border-radius:8px;cursor:pointer;font-size:13px;font-weight:bold;color:#fff;">
+    📤 ዳታ መልስ (Restore)
+    <input type="file" accept=".json" onchange="importBackup(event)" style="display:none;">
+  </label>
+</div>
     <button type="button" id="settingsNavBtn" class="by" style="width:100%;padding:9px;" onclick="window.location.href='settings.html'">⚙️ የድርጅት እና PIN ቅንብር (Settings)</button>
   </div>
 </div>
