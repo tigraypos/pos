@@ -1,4 +1,4 @@
-var CACHE_NAME = 'tigray-pos-v3';
+var CACHE_NAME = 'tigray-pos-v4';
 var ASSETS = [
   './index.html',
   './hotel.html',
@@ -8,12 +8,23 @@ var ASSETS = [
   './staff.html',
   './app.js',
   './qr.js',
-  './style.css'
+  './style.css',
+  './icon.png'
 ];
+
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE_NAME).then(function (cache) { return cache.addAll(ASSETS); }));
+  e.waitUntil(
+    caches.open(CACHE_NAME).then(function (cache) {
+      return cache.addAll(ASSETS);
+    })
+  );
 });
+
 self.addEventListener('fetch', function (e) {
   if (e.request.url.indexOf('firebaseio.com') !== -1) return;
-  e.respondWith(fetch(e.request).catch(function () { return caches.match(e.request); }));
+  e.respondWith(
+    fetch(e.request).catch(function () {
+      return caches.match(e.request);
+    })
+  );
 });
