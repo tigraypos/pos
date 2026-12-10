@@ -164,11 +164,6 @@
   <h3 id="lblShopQr" style="margin-top:0;">📱 የደንበኞች የዋጋ ዝርዝር (QR Menu)</h3>
   <canvas id="qrCanvas" style="border:4px solid #1e293b;border-radius:8px;padding:5px;background:#fff;max-width:100%;box-sizing:border-box;"></canvas>
   <p id="lblShopQrSub" style="font-size:12px;color:#475569;font-weight:bold;">📸 ደንበኞች ስካን ሲያደርጉ ያሉትን ዕቃዎች እና ዋጋ ያያሉ!</p>
-  <hr>
-  <div style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;border-radius:8px;margin-top:10px;">
-    <h4 style="margin:0 0 8px 0;color:#0f172a;">🛒 የQR ትዕዛዞች (QR Orders) <span id="qrOrderCount" style="color:#0284c7;">(0)</span></h4>
-    <div id="qrOrdersList" style="font-size:13px;color:#334155;">ትዕዛዞችን በመፈለግ ላይ...</div>
-  </div>
 </div>
 
 <div style="text-align:center;margin-top:20px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
@@ -186,7 +181,26 @@ function safeParse(key, fallback) {
 function escapeHtml(str) {
     return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-
+function printHtml(title, bodyHtml) {
+  var old = document.getElementById("printFrame");
+  if (old) old.parentNode.removeChild(old);
+  var f = document.createElement("iframe");
+  f.id = "printFrame";
+  f.style.cssText = "position:fixed;left:-9999px;top:0;width:320px;height:600px;border:0;";
+  document.body.appendChild(f);
+  var d = f.contentWindow.document;
+  d.open();
+  d.write("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>" + title + "</title>" +
+    "<style>@page{size:80mm auto;margin:3mm;}" +
+    "body{font-family:'Courier New',monospace;font-size:13px;color:#000;margin:0;padding:4px;}" +
+    "hr{border:0;border-top:1px dashed #000;}h1{font-size:18px;}</style></head><body>" +
+    bodyHtml + "</body></html>");
+  d.close();
+  setTimeout(function () {
+    try { f.contentWindow.focus(); f.contentWindow.print(); }
+    catch (e) { alert("Print error: " + e.message); }
+  }, 500);
+}
 function isDbConfigured() {
   return typeof DB_URL === "string" && DB_URL.indexOf("YOUR-PROJECT") === -1 && DB_URL.startsWith("https://");
 }
@@ -570,9 +584,7 @@ function completeSale() {
 function printShopReceipt() {
   var rc = document.getElementById('recContent');
   if (!rc) return;
-  var win = window.open("", "_blank", "width=350,height=550");
-  win.document.write("<html><head><title>Receipt</title><style>body{font-family:monospace;padding:10px;font-size:13px;}hr{border:1px dashed #000;}</style></head><body>" + rc.innerHTML + "</body></html>");
-  win.document.close(); win.focus(); win.print();
+   printHtml("Receipt", rc.innerHTML);
 }
 
 function shareShopReceipt() {
@@ -767,122 +779,6 @@ function checkShopRemoteStatus() {
     .catch(function () {});
 }
 
-
-var qrOrdersCache = {};
-var qrLoadedOrderKeys = safeParse('qr_loaded_orders_' + bizId, []);
-
-function loadShopQrOrders() {
-  if (!isDbConfigured()) return;
-  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/orders.json")
-    .then(function (r) {
-      if (!r.ok) throw new Error("Could not load QR orders");
-      return r.json();
-    })
-    .then(function (data) {
-      qrOrdersCache = (data && typeof data === "object") ? data : {};
-      drShopQrOrders();
-    })
-    .catch(function () {
-      var box = document.getElementById('qrOrdersList');
-      if (box && !Object.keys(qrOrdersCache).length) {
-        box.innerText = "የQR ትዕዛዞችን ማግኘት አልተቻለም። Internet ያረጋግጡ።";
-      }
-    });
-}
-
-function drShopQrOrders() {
-  var box = document.getElementById('qrOrdersList');
-  var count = document.getElementById('qrOrderCount');
-  if (!box) return;
-  box.innerHTML = '';
-  var keys = Object.keys(qrOrdersCache || {}).reverse().filter(function (key) {
-    var order = qrOrdersCache[key] || {};
-    return order.status !== 'loaded' && qrLoadedOrderKeys.indexOf(key) === -1;
-  });
-  if (count) count.innerText = '(' + keys.length + ')';
-  if (!keys.length) {
-    box.innerText = 'አዲስ የQR ትዕዛዝ የለም። (No new QR orders)';
-    return;
-  }
-  keys.forEach(function (key) {
-    var order = qrOrdersCache[key] || {};
-    var items = Array.isArray(order.items) ? order.items : [];
-    var total = 0;
-    var itemLines = [];
-    items.forEach(function (it) {
-      var q = Math.max(1, parseInt(it.qty, 10) || 1);
-      var p = parseFloat(it.p) || 0;
-      total += q * p;
-      itemLines.push(escapeHtml(it.am || it.ti || it.en || it.name || 'Item') + ' × ' + q);
-    });
-    var card = document.createElement('div');
-    card.style.cssText = 'background:#fff;border:1px solid #cbd5e1;border-radius:7px;padding:8px;margin:7px 0;';
-    var code = escapeHtml(order.orderCode || key);
-    var tbl = (order.table === 0 || order.table === '0') ? 'QR' : escapeHtml(order.table || '-');
-    var when = order.time ? new Date(order.time).toLocaleString() : '';
-    card.innerHTML =
-      '<b>' + code + '</b> | 📍 ' + tbl + '<br>' +
-      '<small style="color:#64748b;">' + escapeHtml(when) + '</small><br>' +
-      '<div style="margin:5px 0;">' + (itemLines.length ? itemLines.join('<br>') : 'Items unavailable') + '</div>' +
-      '<b style="color:#16a34a;">' + total + ' ETB</b>' +
-      '<div style="margin-top:7px;"><button type="button" class="bg" style="padding:6px 10px;" onclick="loadShopQrOrder(' + JSON.stringify(key).replace(/</g, '\\u003c') + ')">ወደ ሽያጭ አስገባ (Load to Sale)</button></div>';
-    box.appendChild(card);
-  });
-}
-
-function loadShopQrOrder(key) {
-  var order = qrOrdersCache[key];
-  if (!order || !Array.isArray(order.items) || !order.items.length) {
-    alert('የትዕዛዙ ዕቃዎች አልተገኙም።');
-    return;
-  }
-  if (qrLoadedOrderKeys.indexOf(key) !== -1 || order.status === 'loaded') return;
-
-  var requested = {};
-  var resolved = [];
-  for (var i = 0; i < order.items.length; i++) {
-    var item = order.items[i] || {};
-    var idx = -1;
-    var match = String(item.id || '').match(/^shp_(\d+)$/);
-    if (match) idx = parseInt(match[1], 10);
-    if (idx < 0 || !prods[idx]) {
-      var itemName = String(item.am || item.ti || item.en || item.name || '').trim();
-      idx = prods.findIndex(function (p) { return String(p.name || '').trim() === itemName; });
-    }
-    if (idx < 0 || !prods[idx]) {
-      alert('ከትዕዛዙ ውስጥ ያለ ዕቃ በመጋዘን ውስጥ አልተገኘም።');
-      return;
-    }
-    var qty = Math.max(1, parseInt(item.qty, 10) || 1);
-    requested[idx] = (requested[idx] || 0) + qty;
-    resolved.push({ idx: idx, qty: qty });
-  }
-
-  for (var prodIdx in requested) {
-    if (requested.hasOwnProperty(prodIdx) && prods[prodIdx].qty < requested[prodIdx]) {
-      alert('❌ ' + prods[prodIdx].name + ' በቂ ክምችት የለም። ያለው: ' + prods[prodIdx].qty);
-      return;
-    }
-  }
-
-  for (var j = 0; j < resolved.length; j++) {
-    var qtyInput = document.getElementById('shopQtyIn');
-    if (qtyInput) qtyInput.value = resolved[j].qty;
-    addToCart(resolved[j].idx);
-  }
-
-  qrLoadedOrderKeys.push(key);
-  localStorage.setItem('qr_loaded_orders_' + bizId, JSON.stringify(qrLoadedOrderKeys));
-  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/orders/" + encodeURIComponent(key) + ".json", {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ status: "loaded", loadedAt: Date.now() })
-  }).catch(function () {});
-  drShopQrOrders();
-  sh('sellBox');
-  msg('✅ የQR ትዕዛዙ ወደ ሽያጭ ተጨምሯል።');
-}
-
 function togglePinView() {
   var inp = document.getElementById('staffPinIn');
   if (inp) inp.type = (inp.type === "password") ? "text" : "password";
@@ -932,9 +828,7 @@ if (currentRole) applyShopRoleUI();
 drShopGrid();
 syncShopOnline();
 checkShopRemoteStatus();
-loadShopQrOrders();
 setInterval(checkShopRemoteStatus, 15000);
-setInterval(loadShopQrOrders, 5000);
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}</script>
 </body>

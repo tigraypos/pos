@@ -9,9 +9,28 @@ function safeParse(key, fallback) {
   try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
 }
 function escapeHtml(str) {
-    return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  return String(str || "").replace(/&/g, "&amp;") 
     }
-function setText(id, text) {
+    function printHtml(title, bodyHtml) {
+  var old = document.getElementById("printFrame");
+  if (old) old.parentNode.removeChild(old);
+  var f = document.createElement("iframe");
+  f.id = "printFrame";
+  f.style.cssText = "position:fixed;left:-9999px;top:0;width:320px;height:600px;border:0;";
+  document.body.appendChild(f);
+  var d = f.contentWindow.document;
+  d.open();
+  d.write("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>" + title + "</title>" +
+    "<style>@page{size:80mm auto;margin:3mm;}" +
+    "body{font-family:'Courier New',monospace;font-size:13px;color:#000;margin:0;padding:4px;}" +
+    "hr{border:0;border-top:1px dashed #000;}h1{font-size:18px;}</style></head><body>" +
+    bodyHtml + "</body></html>");
+  d.close();
+  setTimeout(function () {
+    try { f.contentWindow.focus(); f.contentWindow.print(); }
+    catch (e) { alert("Print error: " + e.message); }
+  }, 500);
+}function setText(id, text) {
   var el = document.getElementById(id);
   if (el) el.innerText = text;
 }
@@ -426,15 +445,10 @@ function printKitchenTicket(tNum) {
     ? "<h1 style='text-align:center;margin:10px 0;padding:8px;border:2px dashed #000;background:#fef08a;'>🔖 " + escapeHtml(ordCodes[tNum]) + "</h1>" 
     : "";
 
-  var win = window.open("", "_blank", "width=320,height=450");
-  win.document.write("<html><head><title>Kitchen Ticket</title><style>body{font-family:monospace;padding:10px;font-size:14px;}hr{border:1px dashed #000;}</style></head><body>" +
-    "<center><b>🍳 KITCHEN TICKET</b><br>" + escapeHtml(tx[lg].tw) + " " + tNum + " | " + tm + "</center>" + 
-    codeHtml + inj +
-    "<hr>" + lines + "</body></html>");
-  win.document.close(); 
-  win.focus(); 
-  win.print();
-}
+   printHtml("Kitchen Ticket",
+    "<center><b>🍳 KITCHEN TICKET</b><br>" + escapeHtml(tx[lg].tw) + " " + tNum + " | " + tm + "</center>" +
+    codeHtml + inj + "<hr>" + lines);
+  }
 
 function opT(id) {
   cId = id;
@@ -1015,9 +1029,7 @@ function drQ() {
   function printReceipt() {
   var rc = document.getElementById("rC");
   if (!rc) return;
-  var win = window.open("", "_blank", "width=350,height=550");
-  win.document.write("<html><head><title>Receipt</title><style>body{font-family:monospace;padding:10px;font-size:13px;}hr{border:1px dashed #000;}</style></head><body>" + rc.innerHTML + "</body></html>");
-  win.document.close(); win.focus(); win.print();
+  printHtml("Receipt", rc.innerHTML);
 }
 
 function shareReceipt() {

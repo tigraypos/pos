@@ -28,10 +28,39 @@
   </select>
 </div>
 
-<div id="lockScreen" class="card" style="text-align:center;">
+<div id="authScreen" class="card" style="text-align:center;display:none;">
+  <h2 id="authTitle" style="color:#38bdf8;margin-top:0;">👤 መለያ (Email)</h2>
+  <p id="authSub" style="color:#cbd5e1;font-size:13px;">በ Email እና ፓስወርድ ይግቡ ወይም አዲስ መለያ ይክፈቱ። ስልክ ሲቀይሩ በዚህ መለያ ዳታዎ ይመለሳል።</p>
+
+  <div id="authForm">
+    <input type="email" id="authEmail" placeholder="Email" autocomplete="username" style="text-align:center;">
+    <input type="password" id="authPass" placeholder="ፓስወርድ" autocomplete="current-password" style="text-align:center;" onkeyup="if(event.key==='Enter')doAuth(false)">
+    <button type="button" id="loginBtn" class="bg" onclick="doAuth(false)">🔓 ግባ (Login)</button>
+    <button type="button" id="regBtn" class="bb" style="margin-top:8px;" onclick="doAuth(true)">🆕 አዲስ መለያ ክፈት</button>
+    <button type="button" id="forgotBtn" style="margin-top:8px;background:transparent;color:#38bdf8;font-size:13px;" onclick="forgotPass()">ፓስወርድ ረሳሁ?</button>
+    <button type="button" id="authStaffBtn" class="bb" style="margin-top:8px;" onclick="window.location.href='staff.html'">🧑‍🍳 ሰራተኛ ነኝ (Staff Login / Join)</button>
+  </div>
+
+  <div id="choiceBox" style="display:none;text-align:left;">
+    <div id="choiceTitle" style="color:#cbd5e1;font-size:13px;margin-bottom:10px;text-align:center;">መለያዎ ገና ከድርጅት ጋር አልተገናኘም</div>
+    <button type="button" id="newBizBtn" class="bg" onclick="startNew()">🆕 አዲስ ድርጅት ጀምር</button>
+    <div style="background:#0f172a;border:1px dashed #38bdf8;padding:12px;border-radius:10px;margin-top:12px;">
+      <div id="claimTitle" style="color:#38bdf8;font-size:13px;font-weight:bold;margin-bottom:6px;">ነባር ድርጅት አለኝ:</div>
+      <input type="number" id="claimId" placeholder="ነባር Device ID" style="text-align:center;">
+      <input type="number" id="claimPin" placeholder="Owner PIN" style="text-align:center;">
+      <button type="button" id="claimBtn" class="bb" onclick="claimExisting()">🔗 አገናኝ</button>
+    </div>
+  </div>
+
+  <p id="authMsg" style="color:#f87171;margin-top:10px;font-size:13px;"></p>
+  <div style="margin-top:15px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
+</div>
+
+<div id="lockScreen" class="card" style="text-align:center;display:none;">
   <h2 id="lockTitle" style="color:#38bdf8;margin-top:0;">🔒 ሲስተሙ ተቆልፏል</h2>
-  <p id="lockSub" style="color:#cbd5e1;font-size:13px;">መክፈቻ ቁልፍ ለማግኘት ክፍያ ፈጽመው ይህንን መታወቂያ ቁጥር ለባለሙያው ይላኩ፦</p>
-  
+  <p id="lockSub" style="color:#cbd5e1;font-size:13px;">ክፍያ ፈጽመው ይህንን መታወቂያ ቁጥር ለባለሙያው ይላኩ። ሲፈቀድልዎ ገጹ በራሱ ይከፈታል፦</p>
+  <div id="lockAcct" style="font-size:12px;color:#94a3b8;margin-bottom:6px;"></div>
+
   <div id="sellerPayBox" style="background:#0f172a;border:1px solid #38bdf8;padding:12px;border-radius:10px;margin:12px 0;text-align:left;font-size:13px;">
     <div id="payAccTitle" style="color:#38bdf8;font-weight:bold;margin-bottom:4px;">💳 የክፍያ አካውንት (Activation Payment):</div>
     <div id="sellerAccDetails" style="color:#e2e8f0;line-height:1.6;">በመጫን ላይ...</div>
@@ -43,9 +72,9 @@
     <button type="button" id="copyBtn" class="bb" style="padding:6px;font-size:12px;width:auto;" onclick="copyDevId()">📋 መለያ ቁጥሩን ኮፒ አድርግ</button>
   </div>
 
-  <input type="text" id="keyInput" placeholder="የፍቃድ ቁልፍ ያስገቡ (123456-30-432)" style="text-align:center;font-size:15px;">
-  <button type="button" id="unlockBtn" class="bg" onclick="unlockApp()">🔓 ሲስተሙን ክፈት</button>
+  <button type="button" id="unlockBtn" class="bg" onclick="checkLicense(true)">🔄 ፍቃዱን አረጋግጥ</button>
   <button type="button" id="staffBtn" class="bb" style="margin-top:8px;" onclick="window.location.href='staff.html'">🧑‍🍳 ሰራተኛ ነኝ (Staff Login / Join)</button>
+  <button type="button" id="logoutBtn" style="margin-top:8px;background:transparent;color:#94a3b8;font-size:13px;" onclick="logoutAcct()">🚪 ከመለያ ውጣ</button>
   <p id="lockErr" style="color:#f87171;margin-top:10px;font-size:13px;"></p>
   <div style="margin-top:15px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
 </div>
@@ -86,6 +115,7 @@
 
   <button type="button" id="saveSetupBtn" class="bg" onclick="saveSetup()">✅ አስቀምጥና ወደ ስራ ግባ</button>
 </div>
+<script src="auth.js"></script>
 <script>
 var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
 
@@ -100,7 +130,6 @@ function escapeHtml(str) {
 var i18n = {
   am: {
     lockTitle: "🔒 ሲስተሙ ተቆልፏል",
-    lockSub: "መክፈቻ ቁልፍ ለማግኘት ክፍያ ፈጽመው ይህንን መታወቂያ ቁጥር ለባለሙያው ይላኩ፦",
     payAccTitle: "💳 የክፍያ አካውንት (Activation Payment):",
     loadingTxt: "በመጫን ላይ...",
     contactTxt: "📞 መክፈቻ ቁልፍ ለማግኘት ባለሙያውን ያነጋግሩ።",
@@ -111,7 +140,39 @@ var i18n = {
     copyBtn: "📋 መለያ ቁጥሩን ኮፒ አድርግ",
     copyAlert: "📋 Device ID ኮፒ ተደርጓል: ",
     keyPh: "የፍቃድ ቁልፍ ያስገቡ (123456-30-432)",
-    unlockBtn: "🔓 ሲስተሙን ክፈት",
+    lockSub: "ክፍያ ፈጽመው ይህንን መታወቂያ ቁጥር ለባለሙያው ይላኩ። ሲፈቀድልዎ ገጹ በራሱ ይከፈታል፦",
+    unlockBtn: "🔄 ፍቃዱን አረጋግጥ",
+    authTitle: "👤 መለያ (Email)",
+    authSub: "በ Email እና ፓስወርድ ይግቡ ወይም አዲስ መለያ ይክፈቱ። ስልክ ሲቀይሩ በዚህ መለያ ዳታዎ ይመለሳል።",
+    emailPh: "Email",
+    passPh: "ፓስወርድ (ቢያንስ 8 ፊደል)",
+    loginBtn: "🔓 ግባ (Login)",
+    regBtn: "🆕 አዲስ መለያ ክፈት",
+    forgotBtn: "ፓስወርድ ረሳሁ?",
+    errFill: "❌ Email እና ፓስወርድ ያስገቡ!",
+    errPassLen: "❌ ፓስወርድ ቢያንስ 8 ፊደል መሆን አለበት!",
+    errLogin: "❌ Email ወይም ፓስወርድ የተሳሳተ ነው!",
+    errExists: "⚠️ ይህ Email ቀድሞ ተመዝግቧል፣ 'ግባ' ይጫኑ።",
+    errEmail: "❌ የ Email አድራሻ ትክክል አይደለም!",
+    errNet: "📴 ኢንተርኔት የለም፣ እንደገና ይሞክሩ።",
+    errMany: "⏳ ብዙ ሙከራ ተደርጓል፣ ጥቂት ቆይተው ይሞክሩ።",
+    errGeneric: "❌ ስህተት ተፈጥሯል፦ ",
+    resetSent: "✅ የፓስወርድ መቀየሪያ ወደ Email ተልኳል (Spam ያረጋግጡ)።",
+    resetNeedEmail: "መጀመሪያ Email ያስገቡ።",
+    checking: "⏳ በመፈተሽ ላይ...",
+    choiceTitle: "መለያዎ ገና ከድርጅት ጋር አልተገናኘም",
+    newBizBtn: "🆕 አዲስ ድርጅት ጀምር",
+    claimTitle: "ነባር ድርጅት አለኝ:",
+    claimIdPh: "ነባር Device ID",
+    claimPinPh: "Owner PIN",
+    claimBtn: "🔗 አገናኝ",
+    errClaim: "❌ Device ID ወይም PIN የተሳሳተ ነው!",
+    errTaken: "⚠️ ይህ ድርጅት በሌላ መለያ ተገናኝቷል። ባለሙያውን ያነጋግሩ።",
+        waitTxt: "⏳ ገና አልተፈቀደም። ክፍያ ከፈጸሙ ለባለሙያው ያሳውቁ።",
+    susTxt: "⛔ ይህ ድርጅት ታግዷል። ባለሙያውን ያነጋግሩ።",
+    logoutBtn: "🚪 ከመለያ ውጣ",
+    logoutConf: "ከመለያ ይውጡ? (በዚህ ስልክ ላይ ያለ ዳታ አይሰረዝም)",
+    linkedOk: "✅ መለያዎ ከድርጅቱ ጋር ተገናኝቷል!",
     staffBtn: "🧑‍🍳 ሰራተኛ ነኝ (Staff Login / Join)",
     errFmt: "❌ የተሳሳተ የቁልፍ አጻጻፍ ነው!",
     errInvalid: "❌ የተሳሳተ ወይም ያለፈቃድ ቁልፍ ነው!",
@@ -137,7 +198,6 @@ var i18n = {
   },
   ti: {
     lockTitle: "🔒 ሲስተም ተዓጽዩ ኣሎ",
-    lockSub: "መኽፈቲ ቁልፊ ንምርካብ ክፍሊት ፈጺምኩም ነዚ መለለዪ ቁጽሪ ንባዓል ሞያ ይልኣኹ፦",
     payAccTitle: "💳 ናይ ክፍሊት ኣካውንት (Activation Payment):",
     loadingTxt: "ይጽዕን ኣሎ...",
     contactTxt: "📞 መኽፈቲ ቁልፊ ንምርካብ ባዓል ሞያ የዘራርቡ።",
@@ -148,7 +208,39 @@ var i18n = {
     copyBtn: "📋 መለለዪ ቁጽሪ ኮፒ ግበር",
     copyAlert: "📋 Device ID ኮፒ ተገይሩ ኣሎ: ",
     keyPh: "ናይ ፍቓድ ቁልፊ የእትዉ (123456-30-432)",
-    unlockBtn: "🔓 ሲስተም ክፈት",
+    lockSub: "ክፍሊት ፈጺምኩም ነዚ መለለዪ ቁጽሪ ንባዓል ሞያ ይልኣኹ። ምስ ተፈቕደ እዚ ገጽ ባዕሉ ይኽፈት፦",
+    unlockBtn: "🔄 ፍቓድ ኣረጋግጽ",
+    authTitle: "👤 መለዋ (Email)",
+    authSub: "ብ Email ን ፓስወርድን እቶ ወይ ሓድሽ መለዋ ክፈቱ። ስልኪ ክትቅይሩ ከለኹም ብዚ መለዋ ዳታኹም ይምለስ።",
+    emailPh: "Email",
+    passPh: "ፓስወርድ (ብውሕዱ 8 ፊደል)",
+    loginBtn: "🔓 እቶ (Login)",
+    regBtn: "🆕 ሓድሽ መለዋ ክፈት",
+    forgotBtn: "ፓስወርድ ረሲዐ?",
+    errFill: "❌ Email ን ፓስወርድን የእትዉ!",
+    errPassLen: "❌ ፓስወርድ ብውሕዱ 8 ፊደል ክኸውን ኣለዎ!",
+    errLogin: "❌ Email ወይ ፓስወርድ ዝተጋገየ እዩ!",
+    errExists: "⚠️ እዚ Email ኣቐዲሙ ተመዝጊቡ ኣሎ፣ 'እቶ' ጠውቑ።",
+    errEmail: "❌ ኣድራሻ Email ቅኑዕ ኣይኮነን!",
+    errNet: "📴 ኢንተርኔት የለን፣ እንደገና ፈትኑ።",
+    errMany: "⏳ ብዙሕ ፈተነ ተገይሩ፣ ቁሩብ ጸኒሕኩም ፈትኑ።",
+    errGeneric: "❌ ጌጋ ተፈጢሩ፦ ",
+    resetSent: "✅ መቐየሪ ፓስወርድ ናብ Email ተሊኹ ኣሎ (Spam ርኣዩ)።",
+    resetNeedEmail: "ኣቐዲምኩም Email የእትዉ።",
+    checking: "⏳ ይፍተሽ ኣሎ...",
+    choiceTitle: "መለዋኹም ገና ምስ ትካል ኣይተኣሳሰረን",
+    newBizBtn: "🆕 ሓድሽ ትካል ጀምር",
+    claimTitle: "ነባር ትካል ኣለኒ:",
+    claimIdPh: "ነባር Device ID",
+    claimPinPh: "Owner PIN",
+    claimBtn: "🔗 ኣራኽብ",
+    errClaim: "❌ Device ID ወይ PIN ዝተጋገየ እዩ!",
+    errTaken: "⚠️ እዚ ትካል ብካልእ መለለዪ ተኣሳሲሩ ኣሎ። ባዓል ሞያ የዘራርቡ።",
+    waitTxt: "⏳ ገና ኣይተፈቕደን። ክፍሊት እንተፈጺምኩም ንባዓል ሞያ ኣፍልጡ።",
+    susTxt: "⛔ እዚ ትካል ተኣጊዱ ኣሎ። ባዓል ሞያ የዘራርቡ።",
+    logoutBtn: "🚪 ካብ መለለዪ ውጻእ",
+    logoutConf: "ካብ መለዋ ትወጹ? (ኣብዚ ስልኪ ዘሎ ዳታ ኣይጠፍእን)",
+    linkedOk: "✅ መለዋኹም ምስ ትካል ተኣሳሲሩ ኣሎ!",
     staffBtn: "🧑‍🍳 ሰራሕተኛ እየ (Staff Login / Join)",
     errFmt: "❌ ዝተጋገየ ኣጸሓሕፋ ቁልፊ እዩ!",
     errInvalid: "❌ ዝተጋገየ ወይ ዘይተፈቕደ ቁልፊ እዩ!",
@@ -174,7 +266,6 @@ var i18n = {
   },
   en: {
     lockTitle: "🔒 System Locked",
-    lockSub: "Complete payment and send this Device ID to get your activation key:",
     payAccTitle: "💳 Activation Payment Account:",
     loadingTxt: "Loading...",
     contactTxt: "📞 Contact the developer to get your activation key.",
@@ -185,7 +276,39 @@ var i18n = {
     copyBtn: "📋 Copy Device ID",
     copyAlert: "📋 Device ID copied: ",
     keyPh: "Enter License Key (123456-30-432)",
-    unlockBtn: "🔓 Unlock System",
+    lockSub: "Complete payment and send this Device ID to the developer. This page opens by itself once you are approved:",
+    unlockBtn: "🔄 Check Activation",
+    authTitle: "👤 Account (Email)",
+    authSub: "Log in with Email and password, or create a new account. Your data comes back on a new phone.",
+    emailPh: "Email",
+    passPh: "Password (min 8 characters)",
+    loginBtn: "🔓 Login",
+    regBtn: "🆕 Create New Account",
+    forgotBtn: "Forgot password?",
+    errFill: "❌ Enter Email and password!",
+    errPassLen: "❌ Password must be at least 8 characters!",
+    errLogin: "❌ Incorrect Email or password!",
+    errExists: "⚠️ This Email is already registered, press Login.",
+    errEmail: "❌ Invalid Email address!",
+    errNet: "📴 No internet, try again.",
+    errMany: "⏳ Too many attempts, try again later.",
+    errGeneric: "❌ Error: ",
+    resetSent: "✅ Password reset sent to your Email (check Spam).",
+    resetNeedEmail: "Enter your Email first.",
+    checking: "⏳ Checking...",
+    choiceTitle: "Your account is not linked to a business yet",
+    newBizBtn: "🆕 Start a New Business",
+    claimTitle: "I have an existing business:",
+    claimIdPh: "Old Device ID",
+    claimPinPh: "Owner PIN",
+    claimBtn: "🔗 Link",
+    errClaim: "❌ Wrong Device ID or PIN!",
+    errTaken: "⚠️ This business is linked to another account. Contact the developer.",
+    waitTxt: "⏳ Not approved yet. After paying, notify the developer.",
+    susTxt: "⛔ This business is suspended. Contact the developer.",
+    logoutBtn: "🚪 Log out",
+    logoutConf: "Log out? (Data on this phone is not deleted)",
+    linkedOk: "✅ Your account is linked to the business!",
     staffBtn: "🧑‍🍳 I am Staff (Staff Login / Join)",
     errFmt: "❌ Invalid key format!",
     errInvalid: "❌ Incorrect or unauthorized key!",
@@ -205,7 +328,7 @@ var i18n = {
     bankSecTitle: "💳 Your Business Bank Accounts (For Customer Payments):",
     lblCbe: "🏦 CBE Account Number:",
     lblTb: "📱 Telebirr Phone Number:",
-    saveSetupBtn: "✅ Save & Start Working",
+        saveSetupBtn: "✅ Save & Start Working",
     setupErr: "Please enter the Business Name and a 4-digit Owner PIN!",
     setupOk: "✅ Congratulations!\n\n🏢 Business: {n}\n🔑 Owner PIN: {p}\n💳 Payment accounts updated to yours!"
   }
@@ -249,9 +372,23 @@ function changeLanguage() {
   setTxt('payAccTitle', t.payAccTitle);
   setTxt('devIdLabel', t.devLabel);
   setTxt('copyBtn', t.copyBtn);
-  var ki = document.getElementById('keyInput'); if (ki) ki.placeholder = t.keyPh;
   setTxt('unlockBtn', t.unlockBtn);
   setTxt('staffBtn', t.staffBtn);
+  setTxt('authStaffBtn', t.staffBtn);
+  setTxt('authTitle', t.authTitle);
+  setTxt('authSub', t.authSub);
+  setTxt('loginBtn', t.loginBtn);
+  setTxt('regBtn', t.regBtn);
+  setTxt('forgotBtn', t.forgotBtn);
+  setTxt('choiceTitle', t.choiceTitle);
+  setTxt('newBizBtn', t.newBizBtn);
+  setTxt('claimTitle', t.claimTitle);
+  setTxt('claimBtn', t.claimBtn);
+  setTxt('logoutBtn', t.logoutBtn);
+  var ae = document.getElementById('authEmail'); if (ae) ae.placeholder = t.emailPh;
+  var ap = document.getElementById('authPass'); if (ap) ap.placeholder = t.passPh;
+  var ci = document.getElementById('claimId'); if (ci) ci.placeholder = t.claimIdPh;
+  var cp2 = document.getElementById('claimPin'); if (cp2) cp2.placeholder = t.claimPinPh;
 
   setTxt('setupTitle', t.setupTitle);
   setTxt('setupSub', t.setupSub);
@@ -275,8 +412,7 @@ function changeLanguage() {
 }
 
 if ('serviceWorker' in navigator) {
-  // ✅ አስተካክሏል፦ በ GitHub Pages ላይ (Sub-path) እንዲሰራ './sw.js' ተብሏል
-  navigator.serviceWorker.register('./sw.js').catch(function() {});
+  navigator.serviceWorker.register('sw.js').catch(function() {});
 }
 
 var devId = parseInt(localStorage.getItem('sys_dev_id'), 10);
@@ -312,36 +448,234 @@ function loadSellerAccount() {
 changeLanguage();
 loadSellerAccount();
 
-function unlockApp() {
-  var t = i18n[curLg] || i18n['am'];
-  var raw = document.getElementById('keyInput').value.trim();
-  var parts = raw.split('-');
-  if (parts.length !== 3) { document.getElementById('lockErr').innerText = t.errFmt; return; }
-  var baseCode = ((devId * devId) % 899999) + 100000;
-  var days = parseInt(parts[1], 10);
-  var dayCheck = ((devId + days) * 7) % 899 + 100;
+var linkMode = location.search.indexOf("account=1") !== -1;
+var pollTimer = null;
 
-  if (!isNaN(days) && parts[0] === String(baseCode) && parts[2] === String(dayCheck) && days > 0) {
-    var expireTime = Date.now() + (days * 24 * 60 * 60 * 1000);
-    var bizId = localStorage.getItem('sys_biz_id') || ("biz_" + devId);
-    localStorage.setItem('sys_exp_time', String(expireTime));
-    localStorage.setItem('sys_biz_id', bizId);
+function T() { return i18n[curLg] || i18n['am']; }
+function enc(s) { return encodeURIComponent(s); }
+function val(id) { var el = document.getElementById(id); return el ? String(el.value || "") : ""; }
+function show(id, on) { var el = document.getElementById(id); if (el) el.style.display = on ? 'block' : 'none'; }
+function setMsg(id, txt, ok) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.style.color = ok ? '#4ade80' : '#f87171';
+  el.innerText = txt || "";
+}
+function busy(on) {
+  var ids = ['loginBtn', 'regBtn', 'newBizBtn', 'claimBtn'];
+  for (var i = 0; i < ids.length; i++) {
+    var el = document.getElementById(ids[i]);
+    if (el) el.disabled = !!on;
+  }
+}
+function errText(e) {
+  var t = T(), c = String((e && e.code) || (e && e.message) || "");
+  if (c === "NETWORK" || (e && e.name === "TypeError")) return t.errNet;
+  if (c === "TAKEN") return t.errTaken;
+  if (c === "BADCLAIM") return t.errClaim;
+  if (c.indexOf("EMAIL_EXISTS") === 0) return t.errExists;
+  if (c.indexOf("INVALID_EMAIL") === 0 || c.indexOf("MISSING_EMAIL") === 0) return t.errEmail;
+  if (c.indexOf("WEAK_PASSWORD") === 0 || c.indexOf("MISSING_PASSWORD") === 0) return t.errPassLen;
+  if (c.indexOf("TOO_MANY_ATTEMPTS") === 0) return t.errMany;
+  if (c.indexOf("INVALID_LOGIN_CREDENTIALS") === 0 || c.indexOf("EMAIL_NOT_FOUND") === 0 || c.indexOf("INVALID_PASSWORD") === 0 || c === "AUTH_EXPIRED") return t.errLogin;
+  return t.errGeneric + c;
+}
+function showAuthForm(msg) {
+  show('lockScreen', false); show('setupScreen', false); show('authScreen', true);
+  show('authForm', true); show('choiceBox', false);
+  busy(false);
+  setMsg('authMsg', msg || "", false);
+}
+function failAuth(e) {
+  busy(false);
+  if (e && e.code === "AUTH_EXPIRED") { FBAuth.logout(); showAuthForm(errText(e)); return; }
+  setMsg('authMsg', errText(e), false);
+}
 
-    if (isDbReady()) {
-      fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/security.json", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ devId: devId, activeKey: raw, expTime: expireTime, suspended: false })
-      }).catch(function() {});
+function doAuth(isNew) {
+  var t = T();
+  var email = val('authEmail').trim().toLowerCase();
+  var pw = val('authPass');
+  if (!email || !pw) { setMsg('authMsg', t.errFill, false); return; }
+  if (isNew && pw.length < 8) { setMsg('authMsg', t.errPassLen, false); return; }
+  busy(true);
+  setMsg('authMsg', t.checking, true);
+  (isNew ? FBAuth.signUp(email, pw) : FBAuth.signIn(email, pw))
+    .then(function () { afterAuth(); })
+    .catch(failAuth);
+}
+
+function forgotPass() {
+  var t = T();
+  var email = val('authEmail').trim().toLowerCase();
+  if (!email) { setMsg('authMsg', t.resetNeedEmail, false); return; }
+  setMsg('authMsg', t.checking, true);
+  FBAuth.reset(email)
+    .then(function () { setMsg('authMsg', t.resetSent, true); })
+    .catch(function (e) { setMsg('authMsg', errText(e), false); });
+}
+
+function setLocalIds(bizId) {
+  var n = parseInt(String(bizId).replace("biz_", ""), 10);
+  localStorage.setItem('sys_biz_id', bizId);
+  if (n) {
+    devId = n;
+    localStorage.setItem('sys_dev_id', String(n));
+    document.getElementById('devIdDisplay').innerText = n;
+  }
+}
+
+function applyLicense(sec) {
+  if (sec && sec.suspended === true) return "suspended";
+  if (sec && sec.expTime && sec.expTime > Date.now()) {
+    localStorage.setItem('sys_exp_time', String(sec.expTime));
+    return "ok";
+  }
+  return "wait";
+}
+
+function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+function proceed() {
+  stopPoll();
+  show('authScreen', false);
+  show('lockScreen', false);
+  if (localStorage.getItem('sys_biz_name')) {
+    if (linkMode) { alert(T().linkedOk); }
+    var bt = localStorage.getItem('sys_biz_type');
+    window.location.href = (bt === 'hotel' || bt === 'univ') ? 'hotel.html' : 'shop.html';
+  } else {
+    show('setupScreen', true);
+  }
+}
+
+function showLock(reason) {
+  var t = T(), a = FBAuth.info();
+  show('authScreen', false);
+  show('setupScreen', false);
+  show('lockScreen', true);
+  var acc = document.getElementById('lockAcct');
+  if (acc) acc.innerText = a && a.email ? ("👤 " + a.email) : "";
+  setMsg('lockErr', reason === "suspended" ? t.susTxt : "", false);
+  stopPoll();
+  pollTimer = setInterval(function () { checkLicense(false); }, 8000);
+}
+
+function checkLicense(manual) {
+  var b = localStorage.getItem('sys_biz_id');
+  if (!b) return;
+  FBAuth.db("GET", "/stores/" + enc(b) + "/security").then(function (sec) {
+    var r = applyLicense(sec || {});
+    if (r === "ok") { proceed(); }
+    else if (r === "suspended") { setMsg('lockErr', T().susTxt, false); }
+    else if (manual) { setMsg('lockErr', T().waitTxt, false); }
+  }).catch(function (e) {
+    if (e && e.code === "AUTH_EXPIRED") { stopPoll(); FBAuth.logout(); showAuthForm(errText(e)); return; }
+    if (manual) setMsg('lockErr', errText(e), false);
+  });
+}
+
+function afterAuth() {
+  var a = FBAuth.info();
+  show('lockScreen', false);
+  show('setupScreen', false);
+  show('authScreen', true);
+  setMsg('authMsg', T().checking, true);
+  FBAuth.db("GET", "/owners/" + enc(a.uid)).then(function (m) {
+    if (m && m.bizId) return restoreBiz(m.bizId);
+    var local = localStorage.getItem('sys_biz_id');
+    if (local) return linkBiz(local);
+    show('authForm', false);
+    show('choiceBox', true);
+    busy(false);
+    setMsg('authMsg', "", false);
+  }).catch(failAuth);
+}
+
+function restoreBiz(bizId) {
+  return FBAuth.db("GET", "/stores/" + enc(bizId)).then(function (store) {
+    store = store || {};
+    var had = localStorage.getItem('sys_biz_id') === bizId && !!localStorage.getItem('sys_biz_name');
+    setLocalIds(bizId);
+    var info = store.info || {}, sec = store.security || {};
+    if (!had) {
+      if (info.name) {
+        localStorage.setItem('sys_biz_name', info.name);
+        localStorage.setItem('sys_biz_type', info.type || "hotel");
+      }
+      if (info.banks) localStorage.setItem('sys_banks', JSON.stringify(info.banks));
+      if (sec.pins) localStorage.setItem('sys_pins', JSON.stringify(sec.pins));
+      if (info.waiterCfg) localStorage.setItem('sys_waiter_cfg', JSON.stringify(info.waiterCfg));
+      if (Array.isArray(info.waiters)) localStorage.setItem('sys_waiters_list', JSON.stringify(info.waiters));
+      if (info.tablesCount) localStorage.setItem('tc', String(info.tablesCount));
+      if (info.roomsCount) localStorage.setItem('rmc', String(info.roomsCount));
+      if (Array.isArray(info.items) && info.items.length > 0) {
+        if (info.type === "hotel" || info.type === "univ") {
+          localStorage.setItem('hm', JSON.stringify(info.items));
+        } else {
+          var mapped = info.items.map(function (it) {
+            return { name: it.am || it.en || it.ti, cost: 0, price: it.p || 0, qty: it.stk || 0, exp: "" };
+          });
+          localStorage.setItem((info.type || "shop") + "_prods", JSON.stringify(mapped));
+        }
+      }
     }
+    var r = applyLicense(sec);
+    if (r === "ok") proceed(); else showLock(r);
+  });
+}
 
-    document.getElementById('lockScreen').style.display = 'none';
-    if (localStorage.getItem('sys_biz_name')) {
-      var bt = localStorage.getItem('sys_biz_type');
-      window.location.href = (bt === 'hotel' || bt === 'univ') ? 'hotel.html' : 'shop.html';
-    } else {
-      document.getElementById('setupScreen').style.display = 'block';
+function linkBiz(bizId) {
+  var a = FBAuth.info();
+  var n = parseInt(String(bizId).replace("biz_", ""), 10);
+  return FBAuth.db("GET", "/stores/" + enc(bizId) + "/security").then(function (sec) {
+    if (sec && sec.ownerUid && sec.ownerUid !== a.uid) {
+      var e = new Error("TAKEN"); e.code = "TAKEN"; throw e;
     }
-  } else { document.getElementById('lockErr').innerText = t.errInvalid; }
+    return FBAuth.db("PUT", "/owners/" + enc(a.uid), { bizId: bizId, email: a.email, at: Date.now() });
+  }).then(function () {
+    return FBAuth.db("PATCH", "/stores/" + enc(bizId) + "/security", { devId: n, ownerUid: a.uid, ownerEmail: a.email });
+  }).then(function () {
+    return restoreBiz(bizId);
+  });
+}
+
+function pickFreeId(cand, tries) {
+  if (tries >= 8) { var e = new Error("NO_ID"); e.code = "NO_ID"; return Promise.reject(e); }
+  return FBAuth.db("GET", "/stores/biz_" + cand + "/security").then(function (sec) {
+    if (!sec) return cand;
+    return pickFreeId(Math.floor(10000 + Math.random() * 90000), tries + 1);
+  });
+}
+
+function startNew() {
+  busy(true);
+  setMsg('authMsg', T().checking, true);
+  pickFreeId(devId, 0).then(function (id) {
+    return linkBiz("biz_" + id);
+  }).catch(failAuth);
+}
+
+function claimExisting() {
+  var id = parseInt(val('claimId'), 10);
+  var pin = val('claimPin').trim();
+  if (!id || id < 10000 || id > 99999 || !pin) { setMsg('authMsg', T().errClaim, false); return; }
+  var bizId = "biz_" + id;
+  busy(true);
+  setMsg('authMsg', T().checking, true);
+  FBAuth.db("GET", "/stores/" + enc(bizId) + "/security").then(function (sec) {
+    if (!sec || !sec.pins || String(sec.pins.owner) !== pin) {
+      var e = new Error("BADCLAIM"); e.code = "BADCLAIM"; throw e;
+    }
+    return linkBiz(bizId);
+  }).catch(failAuth);
+}
+
+function logoutAcct() {
+  if (!confirm(T().logoutConf)) return;
+  stopPoll();
+  FBAuth.logout();
+  window.location.href = "index.html";
 }
 
 function saveSetup() {
@@ -365,27 +699,26 @@ function saveSetup() {
   localStorage.setItem('sys_pins', JSON.stringify(pinObj));
   localStorage.setItem('sys_banks', JSON.stringify(bankObj));
 
-  if (isDbReady()) {
-    fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + ".json", {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        info: { name: n, type: t, banks: bankObj },
-        security: { devId: devId, pins: pinObj, expTime: parseInt(localStorage.getItem('sys_exp_time'), 10), suspended: false }
-      })
-    }).catch(function() {});
+  function go() {
+    alert(langT.setupOk.replace("{n}", n).replace("{p}", p));
+    window.location.href = (t === 'hotel' || t === 'univ') ? 'hotel.html' : 'shop.html';
   }
 
-  alert(langT.setupOk.replace("{n}", n).replace("{p}", p));
-  window.location.href = (t === 'hotel' || t === 'univ') ? 'hotel.html' : 'shop.html';
+  if (isDbReady() && FBAuth.isOwner()) {
+    FBAuth.db("PATCH", "/stores/" + enc(bizId) + "/info", { name: n, type: t, banks: bankObj })
+      .then(function () { return FBAuth.db("PUT", "/stores/" + enc(bizId) + "/security/pins", pinObj); })
+      .then(go, go);
+  } else {
+    go();
+  }
 }
 
-var expTime = parseInt(localStorage.getItem('sys_exp_time') || "0", 10);
-if (expTime > Date.now()) {
-  document.getElementById('lockScreen').style.display = 'none';
-  if (localStorage.getItem('sys_biz_name')) {
-    var bt = localStorage.getItem('sys_biz_type');
-    window.location.href = (bt === 'hotel' || bt === 'univ') ? 'hotel.html' : 'shop.html';
-  } else { document.getElementById('setupScreen').style.display = 'block'; }
+if (!linkMode && parseInt(localStorage.getItem('sys_exp_time') || "0", 10) > Date.now()) {
+  proceed();
+} else if (FBAuth.isOwner()) {
+  afterAuth();
+} else {
+  showAuthForm("");
 }
 </script>
 </body>

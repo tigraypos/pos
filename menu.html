@@ -138,7 +138,7 @@ var cTrans = {
     errEmpty: "እባክዎ መጀመሪያ ይምረጡ!",
     errSms: "🚨 እባክዎ ከቴሌብር ወይም ከባንክ የመጣውን ሙሉ የማረጋገጫ SMS ኮፒ አድርገው ይለጥፉ!",
     errAmt: "⚠️ የከፈሉት ብር መጠን ({amt} ETB) በ SMS መልዕክቱ ውስጥ አልተገኘም! ትክክለኛውን ብር ይክፈሉ።",
-    errOffline: "⚠️ ትዕዛዙ አልተላከም። የኢንተርኔት ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።"
+    errOffline: "⚠️ ትዕዛዙ ላይክላውድ አልተላከም፣ ግን በስልክዎ ተቀምጧል። አስተናጋጁን ያሳውቁ።"
   },
   ti: {
     select: "📋 ይምረጹ (Select):",
@@ -165,7 +165,7 @@ var cTrans = {
     errEmpty: "በጃኹም መጀመርያ ምረጹ!",
     errSms: "🚨 በጃኹም ካብ ቴለብር ወይ ባንክ ዝመጸ ሙሉእ ናይ ምርግጋጽ SMS ኮፒ ገይርኩም ኣብዚ ለጥፉ!",
     errAmt: "⚠️ እቲ ዝኸፈልኩሞ ቅርሺ ({amt} ETB) ኣብቲ SMS ኣይተረኽበን! ትኽክለኛ ቅርሺ ክፈሉ።",
-    errOffline: "⚠️ ትእዛዝ ኣይተላእከን። ኢንተርነትኩም ኣረጋግጹ እሞ እንደገና ፈትኑ።"
+    errOffline: "⚠️ ትእዛዝ ናብ ላይክላውድ ኣይተላእከን፣ ግን ኣብ ስልክኹም ተቐሚጡ ኣሎ። ንኣስተናጋጅ ኣልቕሩ።"
   },
   en: {
     select: "📋 Select:",
@@ -192,7 +192,7 @@ var cTrans = {
     errEmpty: "Please select an item first!",
     errSms: "🚨 Please paste the full confirmation SMS from Telebirr or Bank!",
     errAmt: "⚠️ The amount you paid ({amt} ETB) was not found in the SMS! Please pay the exact amount.",
-    errOffline: "⚠️ Order was not sent. Check your internet connection and try again."
+    errOffline: "⚠️ Order not sent to cloud, but saved on your phone. Please inform the waiter."
   }
 };
 
@@ -462,17 +462,10 @@ function sendCustOrder() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(orderData)
     })
-    .then(function (response) {
-      if (!response.ok) {
-        throw new Error("Order request failed: HTTP " + response.status);
-      }
-      onDone();
-    })
-    .catch(function (error) {
-      console.error("Customer order send failed:", error);
+    .then(function () { onDone(); })
+    .catch(function () {
       alert(t.errOffline);
-      // Keep the cart and payment details so the customer can retry.
-      if (btn) { btn.disabled = false; btn.innerText = t.send; }
+      onDone();
     });
   } else {
     var offlineQueue = safeParse('cust_offline_orders', []);

@@ -12,7 +12,7 @@ var ASSETS = [
   './icon.png',
   './icon-192.png',
   './icon-512.png',
-  './manifest.json'
+'./manifest.json','./auth.js']
 ];
 
 self.addEventListener('install', function (e) {
