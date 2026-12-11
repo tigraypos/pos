@@ -1,24 +1,75 @@
+/* QR የሚጠቁመው የህዝብ (public) አድራሻ.
+   ገጹ ከስልክ ፋይል (file://) ወይም ከ localhost ከተከፈተ ደንበኛ ስልክ ሊከፍተው አይችልም፣
+   ስለዚህ የተቀመጠውን ወይም ነባሪውን የ GitHub Pages አድራሻ ይጠቀማል። */
+var DEFAULT_PUB_URL = "https://tigraypos.github.io/pos/";
+function posBaseUrl() {
+  var saved = "";
+  try { saved = (localStorage.getItem("sys_pub_url") || "").trim(); } catch (e) {}
+  if (/^https?:\/\//i.test(saved)) return saved.replace(/[^\/]*$/, function (m) { return m.indexOf(".") !== -1 ? "" : m; }).replace(/\/?$/, "/");
+  var loc = window.location;
+  var local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(loc.hostname);
+  if ((loc.protocol === "http:" || loc.protocol === "https:") && !local) {
+    var u = loc.href.split(/[?#]/)[0];
+    return u.substring(0, u.lastIndexOf("/") + 1);
+  }
+  return DEFAULT_PUB_URL;
+}
+function posSetPubUrl(v, cb) {
+  v = (v || "").trim();
+  if (v && !/^https?:\/\//i.test(v)) { alert("አድራሻው በ https:// መጀመር አለበት"); return; }
+  try { if (v) localStorage.setItem("sys_pub_url", v); else localStorage.removeItem("sys_pub_url"); } catch (e) {}
+  if (cb) cb();
+}
+function utf8Encode(str) {
+  var bytes = [];
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i);
+    if (c < 0x80) {
+      bytes.push(c);
+    } else if (c < 0x800) {
+      bytes.push(0xC0 | (c >> 6));
+      bytes.push(0x80 | (c & 0x3F));
+    } else if (c >= 0xD800 && c <= 0xDBFF) {
+      var c2 = str.charCodeAt(++i);
+      var cp = ((c - 0xD800) << 10) + (c2 - 0xDC00) + 0x10000;
+      bytes.push(0xF0 | (cp >> 18));
+      bytes.push(0x80 | ((cp >> 12) & 0x3F));
+      bytes.push(0x80 | ((cp >> 6) & 0x3F));
+      bytes.push(0x80 | (cp & 0x3F));
+    } else {
+      bytes.push(0xE0 | (c >> 12));
+      bytes.push(0x80 | ((c >> 6) & 0x3F));
+      bytes.push(0x80 | (c & 0x3F));
+    }
+  }
+  return bytes;
+}
 function QRious(opts) {
   var c = opts.element, ctx = c.getContext('2d'), sz = opts.size || 260;
-  var data = unescape(encodeURIComponent(opts.value || ''));
+  var data = utf8Encode(opts.value || '');
   var len = data.length;
 
-  // የ QR መጠን (Version) እና የመያዝ አቅም (Byte mode)
-  var cap = [17, 32, 53, 78, 106, 134, 154, 192, 230, 271, 321, 367, 425, 458];
-  var ver = 1;
+  // የ QR መጠን (Version 1-14) - "M" ደረጃ - Byte mode
+  var totTbl = [26, 44, 70, 100, 134, 172, 196, 242, 292, 346, 404, 466, 532, 581];
+  var ecTbl  = [10, 16, 26, 36, 48, 64, 72, 88, 110, 130, 150, 176, 198, 216];
+  // ለ "M" ደረጃ ትክክለኛ የመያዝ አቅም (bytes): 14,26,42,62,84,106,122,152,180,213,251,287,331,362
+  var cap = [];
+  for (var k = 0; k < totTbl.length; k++) {
+    cap.push(Math.floor(((totTbl[k] - ecTbl[k]) * 8 - 4 - (k + 1 < 10 ? 8 : 16)) / 8));
+  }
+  var ver = cap.length;
   for (var i = 0; i < cap.length; i++) {
     if (len <= cap[i]) { ver = i + 1; break; }
   }
-  // መረጃው ከመጠኑ በላይ ከሆነ ሙሉ በሙሉ እንዳይቆረጥ
+  // መረጃው ከመጠኑ በላይ ከሆነ ይቆረጣል (ከዚህ በፊት substring ይጠቀም ነበር - በarray አይሰራም)
   if (len > cap[cap.length - 1]) {
-    ver = cap.length;
-    data = data.substring(0, cap[ver - 1]);
+    data = data.slice(0, cap[ver - 1]);
     len = data.length;
   }
 
-  var totCW = [26, 44, 70, 100, 134, 172, 196, 242, 292, 346, 404, 466, 532, 581][ver - 1];
+  var totCW = totTbl[ver - 1];
   // የ "M" ደረጃ የስህተት ማስተካከያ ኮዶች
-  var ecCW = [10, 16, 26, 36, 48, 64, 72, 88, 110, 130, 150, 176, 198, 216][ver - 1];
+  var ecCW = ecTbl[ver - 1];
   var blocks = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9][ver - 1];
   var dataCW = totCW - ecCW;
   var ecPerBlk = Math.floor(ecCW / blocks);
@@ -30,8 +81,7 @@ function QRious(opts) {
   
   pushBits(4, 4); // Byte mode
   pushBits(len, ver < 10 ? 8 : 16); // Character count indicator
-  for (var i = 0; i < len; i++) pushBits(data.charCodeAt(i), 8);
-  
+  for (var i = 0; i < len; i++) pushBits(data[i], 8); 
   // Terminator (0000) መጨመር
   pushBits(0, Math.min(4, dataCW * 8 - bits.length));
   // ወደ 8-bit ማሟላት
@@ -145,7 +195,7 @@ function QRious(opts) {
   for (var i = 0; i < 8; i++) { isFunc[8][n - 1 - i] = true; isFunc[n - 1 - i][8] = true; }
 
   if (ver >= 7) {
-    var vBits = [0,0,0,0,0,0, 0x07C94, 0x085BC, 0x09A99, 0x0A4D3, 0x0BBF6, 0x0C762, 0x0D847, 0x0E60D][ver];
+    var vBits = [0,0,0,0,0,0, 0x07C94, 0x085BC, 0x09A99, 0x0A4D3, 0x0BBF6, 0x0C762, 0x0D847, 0x0E60D][ver - 1];
     for (var i = 0; i < 18; i++) {
       var bit = (vBits >> i) & 1;
       var r = Math.floor(i / 3), col = n - 11 + (i % 3);

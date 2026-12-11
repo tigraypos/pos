@@ -1,4 +1,4 @@
-var CACHE_NAME = 'tigray-pos-v5';
+var CACHE_NAME = 'tigray-pos-v9';
 var ASSETS = [
   './index.html',
   './hotel.html',
@@ -8,18 +8,18 @@ var ASSETS = [
   './staff.html',
   './app.js',
   './qr.js',
+  './auth.js',
   './style.css',
+  './manifest.json',
   './icon.png',
   './icon-192.png',
-  './icon-512.png',
-'./manifest.json','./auth.js']
+  './icon-512.png'
 ];
 
 self.addEventListener('install', function (e) {
   self.skipWaiting();
   e.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      // አንድ ፋይል ቢጎድል እንኳ ሲስተሙ install እንዳይወድቅ በተናጠል ይጨምራል
       return Promise.all(ASSETS.map(function (a) {
         return cache.add(a).catch(function () {});
       }));
@@ -37,10 +37,36 @@ self.addEventListener('activate', function (e) {
 });
 
 self.addEventListener('fetch', function (e) {
-  if (e.request.url.indexOf('firebaseio.com') !== -1) return;
+  // Firebase እና Google APIs አትcache አድርግ
+  if (e.request.url.indexOf('firebaseio.com') !== -1 || 
+      e.request.url.indexOf('googleapis.com') !== -1 ||
+      e.request.url.indexOf('identitytoolkit') !== -1 ||
+      e.request.url.indexOf('securetoken') !== -1) return;
+  
+  // ✅ ለHTML ገጾች - Network first (አዲስ ይሁን)
+  if (e.request.mode === 'navigate' || e.request.destination === 'document') {
+    e.respondWith(
+      fetch(e.request).catch(function () {
+        return caches.match(e.request, { ignoreSearch: true });
+      })
+    );
+    return;
+  }
+  
+  // ✅ ለሌሎች ፋይሎች (CSS, JS, ምስሎች) - Cache first
   e.respondWith(
-    fetch(e.request).catch(function () {
-      return caches.match(e.request);
+    caches.match(e.request).then(function (cached) {
+      if (cached) return cached;
+      return fetch(e.request).then(function (fetchRes) {
+        // ስኬታማ ከሆነ cache አድርግ
+        if (fetchRes && fetchRes.status === 200) {
+          var clone = fetchRes.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            cache.put(e.request, clone);
+          });
+        }
+        return fetchRes;
+      });
     })
   );
 });

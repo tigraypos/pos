@@ -93,8 +93,7 @@ function setText(id, txt) {
 var urlParams = new URLSearchParams(window.location.search);
 var custBiz = urlParams.get('biz') || localStorage.getItem('sys_biz_id') || "biz_000000";
 var custTable = urlParams.get('table') || "1";
-
-var bizType = "hotel";
+var bizType = localStorage.getItem('sys_biz_type') || "hotel";
 var bankAcc = safeParse('sys_banks', { cbe: "", tb: "", oth: "" });
 var defaultMenu = [
   { id: "m_1", ti: "ጥብሲ", am: "ጥብስ", en: "Tibs", p: 450, stk: null },
@@ -197,7 +196,14 @@ var cTrans = {
 };
 
 setText('cBizName', localStorage.getItem('sys_biz_name') || "Digital Menu");
-
+function handleAuthState(user) {
+  if (user) {
+    var bizNameEl = document.getElementById('cBizName');
+    if (bizNameEl) {
+      bizNameEl.innerText = localStorage.getItem('sys_biz_name') || "Digital Menu";
+    }
+  }
+}
 function loadMenuFromCloud() {
   if (!isDbConfigured()) { renderCustMenu(); return; }
   fetch(DB_URL + "/stores/" + encodeURIComponent(custBiz) + "/info.json")
@@ -505,6 +511,7 @@ function showOrderSuccess(newCode, paySummary) {
 }
 
 loadMenuFromCloud();
+handleAuthState({ uid: 'guest' });
 </script>
 </body>
 </html>
