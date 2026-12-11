@@ -449,9 +449,7 @@ function addToCart(idx) {
     alert("❌ Stock: " + prods[idx].qty);
     return;
   }
-  prods[idx].qty -= qty;
-  localStorage.setItem(storageKey, JSON.stringify(prods));
-  
+ 
   var found = false;
   for (var c = 0; c < cart.length; c++) {
     if (cart[c].idx === idx) {
@@ -487,14 +485,10 @@ function drCart() {
   setTextIfExists('totV', tot.toFixed(0));
   calcShopChange();
 }
-
 function removeFromCart(idx) {
   var item = cart[idx];
   if (!item) return;
-  if (prods[item.idx]) {
-    prods[item.idx].qty += item.qty;
-  }
-  localStorage.setItem(storageKey, JSON.stringify(prods));
+  cart.splice(idx, 1);
   cart.splice(idx, 1);
   drShopGrid();
   drCart();
@@ -545,7 +539,12 @@ function completeSale() {
     shopTopCounts[item.name] = (shopTopCounts[item.name] || 0) + item.qty;
     recHtml += '<div>' + escapeHtml(item.name) + ' x ' + item.qty + ' .. ' + lineTot + '</div>';
   }
-  
+  // 👇 አዲስ የጨመሩት - እቃ ከመጋዘን መቀነስ
+for (var d = 0; d < cart.length; d++) {
+  if (prods[cart[d].idx]) prods[cart[d].idx].qty -= cart[d].qty;
+}
+localStorage.setItem(storageKey, JSON.stringify(prods));
+// 👆 እስከዚህ
   var disc = parseFloat(document.getElementById('shopDiscIn')?.value) || 0;
   var rev = Math.max(0, sub - disc);
   prof = Math.max(0, prof - disc);

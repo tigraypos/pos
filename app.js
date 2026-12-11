@@ -531,6 +531,15 @@ function opT(id) {
 }
 function approveBankPayment() {
   if (!cId) return;
+  if (payRefs[cId]) {
+    var cleanRef = String(payRefs[cId]).trim().toLowerCase();
+    if (usedRefs.indexOf(cleanRef) !== -1) {
+      alert("⛔ ማስጠንቀቂያ! ይህ Ref ቁጥር (" + payRefs[cId] + ") ቀድሞ ጥቅም ላይ ውሏል!");
+      return;
+    }
+    usedRefs.unshift(cleanRef);
+    localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
+  }
   kitchenStatus[cId] = "new";
   localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
   payNotes[cId] = "✅ Verified by Cashier";
@@ -539,7 +548,6 @@ function approveBankPayment() {
   msg("✅ ክፍያው ጸድቆ ወደ ኩሽና ተልኳል!");
   drT(); renderQuickOrders(); renderWaiterAlerts(); renderKitchen(); opT(cId);
 }
-
 function rejectOrder(id) {
   if (!id || !ord[id]) return;
   if (currentRole !== "owner" && currentRole !== "cashier") {
@@ -693,22 +701,68 @@ function calcChange() {
 
 function verifyPastedSms() {
   if (!cId) return;
-  var sms = (document.getElementById("smsPasteIn")?.value || "").trim().toLowerCase();
+  var rawSms = (document.getElementById("smsPasteIn")?.value || "").trim();
+  var sms = rawSms.toLowerCase();
   var res = document.getElementById("smsVerifyResult");
   if (!res) return;
+  if (!sms) { res.innerText = ""; return; }
+
   var ref = String(payRefs[cId] || "").trim().toLowerCase();
   var tot = parseFloat(document.getElementById("tV")?.innerText) || 0;
-  if (!sms) { res.innerText = ""; return; }
-  var hasRef = ref && sms.indexOf(ref) !== -1;
   var amtStr = String(Math.floor(tot));
+
+  // የአካውንት ቁጥር ሙሉውን ወይም የመጨረሻ 4 ቁጥሮችን SMS ውስጥ የሚፈልግ ረዳት
+  function matchAcc(accStr) {
+    var clean = String(accStr || "").replace(/\s+/g, "").toLowerCase();
+    if (clean.length < 4) return false;
+    var last4 = clean.slice(-4);
+    return sms.indexOf(clean) !== -1 || sms.indexOf(last4) !== -1;
+  }
+
+  // 1. የባለቤቱ የባንክ ወይም የቴሌብር አካውንት መኖሩን መፈተሽ (ሌላ ሆቴል እንዳይሆን)
+  var hasAccConfigured = Boolean(bankAcc.cbe || bankAcc.tb || bankAcc.oth);
+  var isOurAccount = matchAcc(bankAcc.cbe) || matchAcc(bankAcc.tb) || matchAcc(bankAcc.oth);
+
+  // 2. የዛሬ ቀን መኖሩን መፈተሽ (የሌላ ጊዜ/የድሮ SMS እንዳይሆን)
+  var d = new Date();
+  var day = String(d.getDate()).padStart(2, "0");
+  var month = String(d.getMonth() + 1).padStart(2, "0");
+  var year = String(d.getFullYear());
+  var isToday = (sms.indexOf(day + "/" + month + "/" + year) !== -1) ||
+                (sms.indexOf(year + "-" + month + "-" + day) !== -1) ||
+                (sms.indexOf(day + "-" + month + "-" + year) !== -1);
+
+  // 3. Ref ቁጥር እና የብር መጠን መፈተሽ
+  var hasRef = ref && sms.indexOf(ref) !== -1;
   var hasAmt = sms.indexOf(amtStr) !== -1;
 
-  if (hasRef && hasAmt) {
-    res.style.color = "#16a34a"; res.innerText = "✅ Verified 100% (" + tot + " ETB)";
+  // 4. ከዚህ በፊት ጥቅም ላይ መዋሉን መፈተሽ
+  var isDuplicate = ref && usedRefs.indexOf(ref) !== -1;
+
+  if (isDuplicate) {
+    res.style.color = "#dc2626";
+    res.innerText = "⛔ ማስጠንቀቂያ! ይህ የክፍያ ኮድ ቀድሞ ጥቅም ላይ ውሏል!";
+    return;
+  }
+
+  if (hasAccConfigured && !isOurAccount) {
+    res.style.color = "#dc2626";
+    res.innerText = "🚨 ጥንቃቄ! SMS ውስጥ የእርስዎ አካውንት ቁጥር የለም (የሌላ ቦታ ሊሆን ይችላል)!";
+    return;
+  }
+
+  if (hasRef && hasAmt && isToday) {
+    res.style.color = "#16a34a";
+    res.innerText = "✅ 100% ትክክለኛ የዛሬ ክፍያ ነው (" + tot + " ETB)";
+  } else if (hasRef && hasAmt && !isToday) {
+    res.style.color = "#d97706";
+    res.innerText = "⚠️ ኮዱና ብሩ ልክ ነው ግን ቀኑ የዛሬ አይመስልም! ቀኑን እዩ!";
   } else if (hasRef) {
-    res.style.color = "#d97706"; res.innerText = "⚠️ Ref OK — Check amount (" + tot + " ETB)";
+    res.style.color = "#d97706";
+    res.innerText = "⚠️ Ref OK — የብሩ መጠን (" + tot + " ETB) አልተመሳሰለም!";
   } else {
-    res.style.color = "#dc2626"; res.innerText = "🚨 Warning! Ref does not match!";
+    res.style.color = "#dc2626";
+    res.innerText = "🚨 ማስጠንቀቂያ! የደንበኛው Ref ቁጥር SMS ውስጥ የለም!";
   }
 }
 
@@ -742,6 +796,21 @@ function pay() {
   var a = ord[cId];
   if (!a || a.length === 0) { msg("⚠️ Empty!"); return; }
 
+  var pMode = document.getElementById("tblPayMode")?.value || "cash";
+
+  // ✅ በባንክ ክፍያ ሲዘጋ Duplicate Ref መከላከያ
+  if (pMode === "bank" && payRefs[cId]) {
+    var cleanRef = String(payRefs[cId]).trim().toLowerCase();
+    if (usedRefs.indexOf(cleanRef) !== -1 && payNotes[cId] !== "✅ Verified by Cashier") {
+      alert("⛔ ማስጠንቀቂያ! ይህ የባንክ Ref ቁጥር (" + payRefs[cId] + ") ቀድሞ ጥቅም ላይ ውሏል!");
+      return;
+    }
+    if (usedRefs.indexOf(cleanRef) === -1) {
+      usedRefs.unshift(cleanRef);
+      localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
+    }
+  }
+
   var s = 0, lh = "";
   for (var i = 0; i < a.length; i++) {
     var q = a[i].qty || 1;
@@ -757,7 +826,6 @@ function pay() {
   var disc = Math.max(0, parseFloat(document.getElementById("discIn")?.value) || 0);
   var lockedTip = lockedTips[cId] || 0;
   var tp = lockedTip > 0 ? lockedTip : Math.max(0, parseFloat(document.getElementById("tpIn")?.value) || 0);
-  var pMode = document.getElementById("tblPayMode")?.value || "cash";
 
   var rv = Math.max(0, s + v - disc);
   var gt = rv + tp;
@@ -820,6 +888,7 @@ function importBackup(event) {
       if (data.payRefs) { payRefs = data.payRefs; localStorage.setItem("hrefs", JSON.stringify(payRefs)); }
       if (data.ordCodes) { ordCodes = data.ordCodes; localStorage.setItem("hcodes", JSON.stringify(ordCodes)); }
       if (data.itemCounts) { itemCounts = data.itemCounts; localStorage.setItem("hcounts", JSON.stringify(itemCounts)); }
+      if (data.usedRefs) { usedRefs = data.usedRefs; localStorage.setItem("hused_refs", JSON.stringify(usedRefs)); }
       alert("✅ ዳታው በተሳካ ሁኔታ ተመልሷል! አፑ አሁን ይዘመናል።");
       location.reload();
     } catch(err) { alert("❌ የተሳሳተ የባክአፕ ፋይል ነው!"); }

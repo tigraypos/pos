@@ -289,6 +289,81 @@
 </div>
 
 <div style="text-align:center;margin-top:20px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
+<script>
+// ================= WAITER ORDER LOCK =================
+// አስተናጋጅ (Waiter) እና ወጥ ሰሪ (Kitchen) ትዕዛዝ መምረጥ አይችሉም
+(function () {
+  var originalApply = null;
+
+  function lockWaiterMenu() {
+    var role = sessionStorage.getItem('sys_role') || "";
+    var isWaiter = (role === "waiter");
+    var isKitchen = (role === "kitchen");
+    var shouldLock = (isWaiter || isKitchen);
+
+    var menuGrid = document.getElementById('mGr');
+    var qtyBox = document.getElementById('hotelQtyIn');
+    var kitBtn = document.getElementById('kitTktBtn');
+    var billBox = document.querySelector('#oB .bill');
+
+    if (!menuGrid) return; // ገጹ ገና አልተጫነም
+
+    if (shouldLock) {
+      // የምናሌ ቁልፎች ይዘጉ (ነገር ግን ምናሌው ይታይ)
+      menuGrid.style.pointerEvents = 'none';
+      menuGrid.style.opacity = '0.35';
+      menuGrid.style.position = 'relative';
+
+      // የብዛት መስክ ይዘጋ
+      if (qtyBox) qtyBox.disabled = true;
+
+      // "ትዕዛዝ መምረጥ አይችሉም" የሚል ማሳያ
+      if (!document.getElementById('waiterLockNotice')) {
+        var notice = document.createElement('div');
+        notice.id = 'waiterLockNotice';
+        notice.style.cssText = 'background:#fef3c7;border:2px solid #f59e0b;color:#92400e;' +
+          'padding:10px;border-radius:8px;margin:8px 0;font-size:13px;font-weight:bold;text-align:center;';
+        notice.innerHTML = '🔒 አስተናጋጅ ትዕዛዝ መምረጥ አይችልም። ደንበኛው በQR ኮድ ራሱ ይመርጣል።';
+        menuGrid.parentNode.insertBefore(notice, menuGrid);
+      }
+
+      // የ"ተከፍሏል" ቁልፍ ይቆይ (ካሸር ካልሆነ)
+    } else {
+      // Owner / Cashier — ሁሉም ይከፈት
+      menuGrid.style.pointerEvents = 'auto';
+      menuGrid.style.opacity = '1';
+      if (qtyBox) qtyBox.disabled = false;
+      var n = document.getElementById('waiterLockNotice');
+      if (n) n.remove();
+    }
+  }
+
+  // ገጹ ሲጫን እና ሚና ሲቀየር ይሰራ
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(lockWaiterMenu, 300);
+    setTimeout(lockWaiterMenu, 1200);
+  });
+
+  // ወደ ትዕዛዝ ገጽ (oB) ሲገቡ በየጊዜው ያረጋግጥ
+  setInterval(lockWaiterMenu, 1500);
+
+  // የ logout/login ተግባራትን ማጥመድ
+  var _origLogin = window.loginWithPin;
+  var _origLogout = window.logoutStaff;
+  if (typeof _origLogin === 'function') {
+    window.loginWithPin = function () {
+      _origLogin.apply(this, arguments);
+      setTimeout(lockWaiterMenu, 500);
+    };
+  }
+  if (typeof _origLogout === 'function') {
+    window.logoutStaff = function () {
+      _origLogout.apply(this, arguments);
+      setTimeout(lockWaiterMenu, 500);
+    };
+  }
+})();
+</script>
 <script src="auth.js"></script>
 <script src="app.js"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}</script>
