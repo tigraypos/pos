@@ -1,13 +1,16 @@
 {
   "name": "Tigray POS",
   "short_name": "TigrayPOS",
+  "description": "Smart Point of Sale & QR Menu System for Hotels, Cafes, and Shops",
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "prefer_related_applications": false,
+  "categories": ["business", "finance"],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

@@ -47,19 +47,30 @@ function isDbReady() {
   return typeof DB_URL === "string" && DB_URL.indexOf("YOUR-PROJECT") === -1 && DB_URL.startsWith("https://");
 }
 
+function localDayKey() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+// cat ("drink"/"food") ካለ እሱ ይወስናል፤ ከሌለ ብቻ በስም ይገምታል
+function isDrinkItem(x) {
+  if (!x) return false;
+  if (x.cat === "drink") return true;
+  if (x.cat === "food") return false;
+  return isDrinkName(x.am || x.ti || x.en);
+}
+
 function isDrinkName(name) {
   var s = String(name || "").toLowerCase();
-  var drinks = [
-    "ቢራ", "ማይ", "ውሃ", "ቡን", "ቡና", "ሻይ", "ሻሂ", "ለስላሳ", "ኮካ", "ፋንታ", "ስፕራይት", "ሚሪንዳ", 
+  var am = ["ቢራ", "ማይ", "ውሃ", "ቡና", "ሻይ", "ሻሂ", "ለስላሳ", "ኮካ", "ፋንታ", "ስፕራይት", "ሚሪንዳ",
     "ፔፕሲ", "ጭማቂ", "ጁስ", "ወይን", "ጠጅ", "አረቄ", "ውስኪ", "ማኪያቶ", "ካፑቺኖ", "ወተት", "መስተ",
-    "ቲ", "ቴ", "ሌሞን", "አቮካዶ", "ማንጎ", "ፓፓያ", "ስትሮቤሪ", "ኮክቴል", "ሞሂቶ", 
-    "beer", "water", "coffee", "tea", "juice", "soda", "coca", "pepsi", "wine", "milk", 
-    "macchiato", "drink", "lemon", "avocado", "mango", "papaya", "strawberry", "cocktail", 
-    "mojito", "smoothie", "shake", "espresso", "latte", "cappuccino", "sprite", "fanta"
-  ];
-  for (var i = 0; i < drinks.length; i++) {
-    if (s.indexOf(drinks[i]) !== -1) return true;
-  }
+    "ሌሞን", "አቮካዶ", "ማንጎ", "ፓፓያ", "ስትሮቤሪ", "ኮክቴል", "ሞሂቶ"];
+  var en = ["beer", "water", "coffee", "tea", "juice", "soda", "coca", "cola", "coke", "pepsi", "wine", "milk",
+    "macchiato", "drink", "lemon", "lemonade", "avocado", "mango", "papaya", "strawberry", "cocktail",
+    "mojito", "smoothie", "shake", "espresso", "latte", "cappuccino", "sprite", "fanta"];
+  var i;
+  for (i = 0; i < am.length; i++) if (s.indexOf(am[i]) !== -1) return true;
+  for (i = 0; i < en.length; i++) if (new RegExp("\\b" + en[i] + "s?\\b").test(s)) return true;
   return false;
 }
 
@@ -82,6 +93,7 @@ var hst = safeParse("hh", []);
 var itemCounts = safeParse("hcounts", {});
 var processedOrders = safeParse("hproc", {});
 var usedRefs = safeParse("hused_refs", []);
+var payAmts = safeParse("hpayamt", {});   // ለእያንዳንዱ ጠረጴዛ የሚጠበቅ የክፍያ መጠን (ከ server ዋጋ የተሰላ)
 
 var bizName = localStorage.getItem("sys_biz_name") || "Tigray POS";
 var bizType = localStorage.getItem("sys_biz_type") || "hotel";
@@ -205,6 +217,12 @@ function playOrderBeep(type) {
   } catch (e) {}
 }
 
+function saveItems() {
+  localStorage.setItem("hm", JSON.stringify(itm));
+  clearTimeout(saveItems._t);
+  saveItems._t = setTimeout(function () { if (typeof syncHotelOnline === "function") syncHotelOnline(); }, 3000);
+}
+
 function msg(s) {
   var m = document.getElementById("msg");
   if (!m) return;
@@ -238,7 +256,7 @@ var defaultItems = [
 ];
 var itm = safeParse("hm", null);
 if (!Array.isArray(itm) || itm.length === 0) {
-  itm = defaultItems; localStorage.setItem("hm", JSON.stringify(itm));
+  itm = defaultItems; saveItems();
 }
 
 function isMyTable(tblNum) {
@@ -287,7 +305,7 @@ function renderWaiterAlerts() {
   Object.keys(kitchenStatus).forEach(function (tNum) {
     if (kitchenStatus[tNum] === "ready" && ord[tNum] && isMyTable(parseInt(tNum, 10))) {
       var hasFood = ord[tNum].some(function(item) { 
-        return item.cat !== "drink" && !isDrinkName(item.am || item.ti); 
+        return !isDrinkItem(item); 
       });
       if (hasFood) {
         var rdyTxt = lg === "ti" ? "ምግቢ ኩሽና በጺሑ ኣሎ — ውሰድ!" : (lg === "en" ? "Food is ready in kitchen!" : "ምግብ ኩሽና ደርሷል — ውሰድ!");
@@ -298,7 +316,7 @@ function renderWaiterAlerts() {
 
   Object.keys(ord).forEach(function (tNum) {
     if (ord[tNum] && kitchenStatus[tNum] !== "pending_pay" && isMyTable(parseInt(tNum, 10))) {
-      var drinks = ord[tNum].filter(function (x) { return x.cat === "drink" || isDrinkName(x.am || x.ti); });
+      var drinks = ord[tNum].filter(function (x) { return isDrinkItem(x); });
       if (drinks.length > 0) {
         var dTxt = drinks.map(function (d) { return (d[lg] || d.am) + " x" + (d.qty || 1); }).join(", ");
         var drkLbl = lg === "ti" ? "መስተ ተኣዚዙ: " : (lg === "en" ? "Drinks ordered: " : "መጠጥ ታዟል: ");
@@ -390,7 +408,7 @@ function renderKitchen() {
 
   activeTables.forEach(function (tNum) {
     if (kitchenStatus[tNum] === "pending_pay") return;
-    var foods = ord[tNum].filter(function (x) { return x.cat !== "drink" && !isDrinkName(x.am || x.ti); });
+    var foods = ord[tNum].filter(function (x) { return !isDrinkItem(x); });
     if (foods.length === 0) return; 
     hasFood = true;
 
@@ -563,15 +581,15 @@ function rejectOrder(id) {
       origItem.stk += (removedItems[i].qty || 1);
     }
   }
-  localStorage.setItem("hm", JSON.stringify(itm));
+  saveItems();
   
-  delete ord[id]; delete ordCodes[id]; delete payNotes[id]; delete payRefs[id]; 
+  delete ord[id]; delete ordCodes[id]; delete payNotes[id]; delete payRefs[id]; delete payAmts[id]; 
   delete lockedTips[id]; delete injeraAlerts[id]; delete kitchenStatus[id];
   
   localStorage.setItem("ho", JSON.stringify(ord));
   localStorage.setItem("hcodes", JSON.stringify(ordCodes));
   localStorage.setItem("hpay", JSON.stringify(payNotes));
-  localStorage.setItem("hrefs", JSON.stringify(payRefs));
+  localStorage.setItem("hrefs", JSON.stringify(payRefs)); localStorage.setItem("hpayamt", JSON.stringify(payAmts));
   localStorage.setItem("htips", JSON.stringify(lockedTips));
   localStorage.setItem("hinjera", JSON.stringify(injeraAlerts));
   localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
@@ -589,7 +607,7 @@ function adI(i) {
   if (itm[i].stk !== null && itm[i].stk !== undefined) {
     if (itm[i].stk < addQty) { alert("❌ Stock: " + itm[i].stk); return; }
     itm[i].stk -= addQty;
-    localStorage.setItem("hm", JSON.stringify(itm));
+    saveItems();
     checkHotelLowStock();
   }
 
@@ -623,6 +641,23 @@ function chgOrdQty(idx, delta) {
   var item = ord[cId][idx];
   var curQ = item.qty || 1;
   if (delta < 0 && curQ <= 1) { rmI(idx); return; }
+
+  var orig = itm.find(function (x) { return x.id === item.id; });
+  if (orig && orig.stk !== null && orig.stk !== undefined) {
+    if (delta > 0) {
+      if (orig.stk < delta) { alert("❌ Stock: " + orig.stk); return; }
+      orig.stk -= delta;
+    } else {
+      orig.stk += (-delta);
+    }
+    saveItems();
+    checkHotelLowStock();
+  }
+  if (delta < 0) {
+    var tm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    auditLog.unshift(new Date().toLocaleDateString() + " " + tm + " | " + tx[lg].tw + " " + cId + " | ➖ " + (item[lg] || item.am) + " x" + (-delta));
+    localStorage.setItem("haudit", JSON.stringify(auditLog));
+  }
   item.qty = curQ + delta;
   localStorage.setItem("ho", JSON.stringify(ord));
   clc();
@@ -641,7 +676,7 @@ function rmI(idx) {
   var origItem = itm.find(function (x) { return x.id === removedItem.id; });
   if (origItem && origItem.stk !== null && origItem.stk !== undefined) {
     origItem.stk += remQty;
-    localStorage.setItem("hm", JSON.stringify(itm));
+    saveItems();
     checkHotelLowStock();
   }
 
@@ -651,10 +686,10 @@ function rmI(idx) {
 
   ord[cId].splice(idx, 1);
   if (ord[cId].length === 0) {
-    delete ord[cId]; delete ordCodes[cId]; delete payNotes[cId]; delete payRefs[cId]; delete lockedTips[cId]; delete injeraAlerts[cId]; delete kitchenStatus[cId];
+    delete ord[cId]; delete ordCodes[cId]; delete payNotes[cId]; delete payRefs[cId]; delete payAmts[cId]; delete lockedTips[cId]; delete injeraAlerts[cId]; delete kitchenStatus[cId];
     localStorage.setItem("hcodes", JSON.stringify(ordCodes));
     localStorage.setItem("hpay", JSON.stringify(payNotes));
-    localStorage.setItem("hrefs", JSON.stringify(payRefs));
+    localStorage.setItem("hrefs", JSON.stringify(payRefs)); localStorage.setItem("hpayamt", JSON.stringify(payAmts));
     localStorage.setItem("htips", JSON.stringify(lockedTips));
     localStorage.setItem("hinjera", JSON.stringify(injeraAlerts));
     localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
@@ -733,8 +768,10 @@ function verifyPastedSms() {
                 (sms.indexOf(day + "-" + month + "-" + year) !== -1);
 
   // 3. Ref ቁጥር እና የብር መጠን መፈተሽ
-  var hasRef = ref && sms.indexOf(ref) !== -1;
-  var hasAmt = sms.indexOf(amtStr) !== -1;
+  var parsedSms = (typeof parseBankSms === "function") ? parseBankSms(rawSms) : { refs: [], amount: null };
+  var need = parseFloat(payAmts[cId]) || tot;
+  var hasRef = !!ref && (parsedSms.refs.indexOf(ref) !== -1 || sms.split(/[^a-z0-9]+/).indexOf(ref) !== -1);
+  var hasAmt = parsedSms.amount !== null && parsedSms.amount + 0.009 >= need;
 
   // 4. ከዚህ በፊት ጥቅም ላይ መዋሉን መፈተሽ
   var isDuplicate = ref && usedRefs.indexOf(ref) !== -1;
@@ -753,13 +790,13 @@ function verifyPastedSms() {
 
   if (hasRef && hasAmt && isToday) {
     res.style.color = "#16a34a";
-    res.innerText = "✅ 100% ትክክለኛ የዛሬ ክፍያ ነው (" + tot + " ETB)";
+    res.innerText = "✅ ትክክለኛ የዛሬ ክፍያ ነው (" + need + " ETB)";
   } else if (hasRef && hasAmt && !isToday) {
     res.style.color = "#d97706";
     res.innerText = "⚠️ ኮዱና ብሩ ልክ ነው ግን ቀኑ የዛሬ አይመስልም! ቀኑን እዩ!";
   } else if (hasRef) {
     res.style.color = "#d97706";
-    res.innerText = "⚠️ Ref OK — የብሩ መጠን (" + tot + " ETB) አልተመሳሰለም!";
+    res.innerText = "⚠️ Ref OK — የብሩ መጠን (" + need + " ETB) አልተመሳሰለም!";
   } else {
     res.style.color = "#dc2626";
     res.innerText = "🚨 ማስጠንቀቂያ! የደንበኛው Ref ቁጥር SMS ውስጥ የለም!";
@@ -768,7 +805,7 @@ function verifyPastedSms() {
 
 function pushSaleToCloud(saleObj) {
   if (!isDbReady()) return;
-  var todayKey = new Date().toISOString().slice(0, 10);
+  var todayKey = localDayKey();
   fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/sales/" + todayKey + ".json", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -778,12 +815,14 @@ function pushSaleToCloud(saleObj) {
 
 function fetchCloudSales() {
   if (!isDbReady() || currentRole !== "owner") return;
-  var todayKey = new Date().toISOString().slice(0, 10);
+  var todayKey = localDayKey();
   fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/sales/" + todayKey + ".json")
     .then(function (r) { return r.json(); })
     .then(function (data) {
       if (!data || typeof data !== "object") return;
-      var cloudList = Object.keys(data).map(function (k) { return data[k]; });
+      var closedAt = parseInt(localStorage.getItem("sys_sales_closed_at") || "0", 10);
+      var cloudList = Object.keys(data).map(function (k) { return data[k]; })
+        .filter(function (x) { return x && typeof x.rv === "number" && (x.ts || 0) > closedAt; });   // የተዘጋ ቀን ሽያጭ አይመለስም
       if (cloudList.length > sls.length) {
         sls = cloudList;
         localStorage.setItem("hs", JSON.stringify(sls));
@@ -831,7 +870,7 @@ function pay() {
   var gt = rv + tp;
   var tm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-  var saleRecord = { tb: tx[lg].tw + " " + cId, rv: rv, tp: tp, mode: pMode, tm: tm, by: currentRole || "staff" };
+  var saleRecord = { tb: tx[lg].tw + " " + cId, rv: rv, tp: tp, mode: pMode, tm: tm, ts: Date.now(), by: currentRole || "staff" };
   sls.push(saleRecord);
   localStorage.setItem("hs", JSON.stringify(sls));
   pushSaleToCloud(saleRecord);
@@ -843,10 +882,10 @@ function pay() {
     rc.innerHTML = '<center><b>*** ' + escapeHtml(bizName) + ' ***</b><br>' + escapeHtml(d.tw) + ' ' + cId + ' (' + pMode.toUpperCase() + ') | ' + escapeHtml(tm) + codeTag + '</center><hr>' + lh + '<hr>' + d.ls + ': ' + s + '<br>Tax ' + rn[ri] + ': ' + v.toFixed(1) + '<br>' + d.ldisc + ': -' + disc + '<br>' + d.ltp + ': ' + tp + '<br><b>' + d.lt + ': ' + gt.toFixed(1) + ' ETB</b>';
   }
 
-  delete ord[cId]; delete payNotes[cId]; delete payRefs[cId]; delete ordCodes[cId]; delete lockedTips[cId]; delete injeraAlerts[cId]; delete kitchenStatus[cId];
+  delete ord[cId]; delete payNotes[cId]; delete payRefs[cId]; delete payAmts[cId]; delete ordCodes[cId]; delete lockedTips[cId]; delete injeraAlerts[cId]; delete kitchenStatus[cId];
   localStorage.setItem("ho", JSON.stringify(ord));
   localStorage.setItem("hpay", JSON.stringify(payNotes));
-  localStorage.setItem("hrefs", JSON.stringify(payRefs));
+  localStorage.setItem("hrefs", JSON.stringify(payRefs)); localStorage.setItem("hpayamt", JSON.stringify(payAmts));
   localStorage.setItem("hcodes", JSON.stringify(ordCodes));
   localStorage.setItem("htips", JSON.stringify(lockedTips));
   localStorage.setItem("hinjera", JSON.stringify(injeraAlerts));
@@ -879,16 +918,21 @@ function importBackup(event) {
   reader.onload = function(e) {
     try {
       var data = JSON.parse(e.target.result);
-      if (data.itm) { itm = data.itm; localStorage.setItem("hm", JSON.stringify(itm)); }
+      if (data.itm) { itm = data.itm; saveItems(); }
       if (data.ord) { ord = data.ord; localStorage.setItem("ho", JSON.stringify(ord)); }
       if (data.roomsData) { roomsData = data.roomsData; localStorage.setItem("hrooms", JSON.stringify(roomsData)); }
       if (data.sls) { sls = data.sls; localStorage.setItem("hs", JSON.stringify(sls)); }
       if (data.hst) { hst = data.hst; localStorage.setItem("hh", JSON.stringify(hst)); }
       if (data.payNotes) { payNotes = data.payNotes; localStorage.setItem("hpay", JSON.stringify(payNotes)); }
-      if (data.payRefs) { payRefs = data.payRefs; localStorage.setItem("hrefs", JSON.stringify(payRefs)); }
+      if (data.payRefs) { payRefs = data.payRefs; localStorage.setItem("hrefs", JSON.stringify(payRefs)); localStorage.setItem("hpayamt", JSON.stringify(payAmts)); }
       if (data.ordCodes) { ordCodes = data.ordCodes; localStorage.setItem("hcodes", JSON.stringify(ordCodes)); }
       if (data.itemCounts) { itemCounts = data.itemCounts; localStorage.setItem("hcounts", JSON.stringify(itemCounts)); }
       if (data.usedRefs) { usedRefs = data.usedRefs; localStorage.setItem("hused_refs", JSON.stringify(usedRefs)); }
+      if (data.kitchenStatus) { kitchenStatus = data.kitchenStatus; localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus)); }
+      if (data.lockedTips) { lockedTips = data.lockedTips; localStorage.setItem("htips", JSON.stringify(lockedTips)); }
+      if (data.injeraAlerts) { injeraAlerts = data.injeraAlerts; localStorage.setItem("hinjera", JSON.stringify(injeraAlerts)); }
+      if (data.auditLog) { auditLog = data.auditLog; localStorage.setItem("haudit", JSON.stringify(auditLog)); }
+      if (data.processedOrders) { processedOrders = data.processedOrders; localStorage.setItem("hproc", JSON.stringify(processedOrders)); }
       alert("✅ ዳታው በተሳካ ሁኔታ ተመልሷል! አፑ አሁን ይዘመናል።");
       location.reload();
     } catch(err) { alert("❌ የተሳሳተ የባክአፕ ፋይል ነው!"); }
@@ -964,7 +1008,7 @@ function bookRoom() {
   localStorage.setItem("hrooms", JSON.stringify(roomsData));
 
   if (isPaidNow) {
-    var rmSale = { tb: "🛏️ Room " + curRm + " (" + gName + ")", rv: tot, tp: 0, mode: payMode, tm: tm, by: currentRole || "staff" };
+    var rmSale = { tb: "🛏️ Room " + curRm + " (" + gName + ")", rv: tot, tp: 0, mode: payMode, tm: tm, ts: Date.now(), by: currentRole || "staff" };
     sls.push(rmSale);
     localStorage.setItem("hs", JSON.stringify(sls));
     pushSaleToCloud(rmSale);
@@ -986,7 +1030,7 @@ function checkoutRoom() {
 
   if (!r.isPaid) {
     var modeOut = confirm("Bank / Telebirr payment? (Press Cancel for Cash)") ? "bank" : "cash";
-    var rmSaleOut = { tb: "🛏️ Room " + curRm + " (" + r.guest + ")", rv: tot, tp: 0, mode: modeOut, tm: tm, by: currentRole || "staff" };
+    var rmSaleOut = { tb: "🛏️ Room " + curRm + " (" + r.guest + ")", rv: tot, tp: 0, mode: modeOut, tm: tm, ts: Date.now(), by: currentRole || "staff" };
     sls.push(rmSaleOut);
     localStorage.setItem("hs", JSON.stringify(sls));
     pushSaleToCloud(rmSaleOut);
@@ -1069,6 +1113,8 @@ function rst() {
   for (var i = 0; i < sls.length; i++) { sr += sls[i].rv; st += (sls[i].tp || 0); }
   hst.unshift({ dt: new Date().toLocaleDateString(), cnt: sls.length, rv: sr, tp: st });
   localStorage.setItem("hh", JSON.stringify(hst));
+  localStorage.setItem("sys_sales_closed_at", String(Date.now()));
+  if (isDbReady()) fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/sales/" + localDayKey() + ".json", { method: "DELETE" }).catch(function () {});
   sls = []; localStorage.setItem("hs", "[]"); auditLog = []; localStorage.setItem("haudit", "[]"); itemCounts = {}; localStorage.setItem("hcounts", "{}");
   drR(); msg("✅");
 }
@@ -1084,7 +1130,7 @@ function aFd() {
 
   if (!n || isNaN(p) || p <= 0) { alert("Enter valid name and price!"); return; }
   itm.push({ id: "itm_" + Date.now(), ti: n, am: n, en: n, p: p, stk: stk, cat: cat });
-  localStorage.setItem("hm", JSON.stringify(itm));
+  saveItems();
   
   document.getElementById("fN").value = ""; 
   document.getElementById("fP").value = ""; 
@@ -1095,7 +1141,7 @@ function aFd() {
 }
 function delM(idx) {
   if (!confirm("Delete item?")) return;
-  itm.splice(idx, 1); localStorage.setItem("hm", JSON.stringify(itm)); drM(); syncHotelOnline();
+  itm.splice(idx, 1); saveItems(); drM(); syncHotelOnline();
 }
 
 function drM() {
@@ -1105,7 +1151,7 @@ function drM() {
   for (var i = 0; i < itm.length; i++) {
     var li = document.createElement("li");
     li.style.cssText = "padding:8px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;";
-    var catTag = (itm[i].cat === "drink" || isDrinkName(itm[i].am || itm[i].ti)) ? "🥤" : "🍲";
+    var catTag = isDrinkItem(itm[i]) ? "🥤" : "🍲";
     li.innerHTML = "<span>" + catTag + " <b>" + escapeHtml(itm[i][lg] || itm[i].am) + "</b> — " + itm[i].p + " ETB</span>" +
       '<button type="button" class="br" onclick="delM(' + i + ')">❌</button>';
     u.appendChild(li);
@@ -1221,27 +1267,30 @@ function fetchCloudOrders() {
         if (!ord[tbl]) ord[tbl] = [];
 
         var fraudAlert = "";
-        if (o.ref && usedRefs.indexOf(String(o.ref).trim().toLowerCase()) !== -1) {
-          fraudAlert = " 🚨 [Duplicate Ref: " + o.ref + "]";
-        } else if (o.ref) {
-          usedRefs.unshift(String(o.ref).trim().toLowerCase());
-          localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
+        var cRef = normRef(o.ref);
+        if (cRef) {
+          var pendingDup = Object.keys(payRefs).some(function (t) { return String(t) !== String(tbl) && normRef(payRefs[t]) === cRef; });
+          if (usedRefs.indexOf(cRef) !== -1 || pendingDup) fraudAlert = " 🚨 [Duplicate Ref: " + o.ref + "]";
         }
+        var orderTotal = parseFloat(o.tip) > 0 ? parseFloat(o.tip) : 0;
 
         o.items.forEach(function (item) {
           var matched = itm.find(function (m) { return m.id === item.id; });
           var itemName = item.am || item.en || item.ti;
           var autoCat = (matched && matched.cat) || (isDrinkName(itemName) ? "drink" : "food");
+          var srvPrice = matched ? (parseFloat(matched.p) || 0) : (parseFloat(item.p) || 0);   // ዋጋ ከ POS እንጂ ከደንበኛ አይወሰድም
+          var itemQty = Math.max(1, parseInt(item.qty, 10) || 1);
           ord[tbl].push({
             id: item.id || ("qr_" + Date.now()), ti: item.ti || item.am, am: item.am || item.en, en: item.en || item.am,
-            p: parseFloat(item.p) || 0, qty: parseInt(item.qty, 10) || 1, cat: autoCat, ordCode: o.orderCode || ""
+            p: srvPrice, qty: itemQty, cat: autoCat, ordCode: o.orderCode || ""
           });
+          orderTotal += srvPrice * itemQty;
         });
 
         if (o.ownInjera) injeraAlerts[tbl] = true;
         if (o.orderCode) ordCodes[tbl] = o.orderCode;
         if (o.payment) payNotes[tbl] = o.payment + fraudAlert;
-        if (o.ref) payRefs[tbl] = o.ref;
+        if (o.ref) { payRefs[tbl] = o.ref; payAmts[tbl] = orderTotal; }
         if (!kitchenStatus[tbl]) {
           var isCash = String(o.payment || "").indexOf("Cash") !== -1;
           kitchenStatus[tbl] = (bizType === "hotel" && isCash) ? "new" : "pending_pay";
@@ -1256,7 +1305,7 @@ function fetchCloudOrders() {
       if (hasNew) {
         localStorage.setItem("ho", JSON.stringify(ord)); localStorage.setItem("hinjera", JSON.stringify(injeraAlerts));
         localStorage.setItem("hcodes", JSON.stringify(ordCodes)); localStorage.setItem("hpay", JSON.stringify(payNotes));
-        localStorage.setItem("hrefs", JSON.stringify(payRefs)); localStorage.setItem("htips", JSON.stringify(lockedTips));
+        localStorage.setItem("hrefs", JSON.stringify(payRefs)); localStorage.setItem("hpayamt", JSON.stringify(payAmts)); localStorage.setItem("htips", JSON.stringify(lockedTips));
         localStorage.setItem("hproc", JSON.stringify(processedOrders));
         localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
         
@@ -1271,6 +1320,7 @@ function fetchCloudOrders() {
         
         drT(); renderQuickOrders(); renderWaiterAlerts(); renderKitchen();
         if (cId) opT(cId);
+        autoCheckIncomingSmsFromCloud();
       }
     }).catch(function () { isFetchingOrders = false; });
 }
@@ -1384,3 +1434,112 @@ setText("tblCntDisp", String(tC));
 setText("rmCntDisp", String(rmC));
 var initTaxSel = document.getElementById("quickTaxSel");
 if (initTaxSel) initTaxSel.value = String(ri);
+// =====================================================================
+// 🤖 AUTO SMS VERIFICATION
+// የባለቤቱ ስልክ የሚቀበለው ትክክለኛ SMS (SMS Forwarder → Firebase incoming_sms)
+// ብቻ "የታመነ" ምንጭ ነው። የደንበኛ የለጠፈው SMS ማረጋገጫ አይደለም።
+// ማጽደቅ የሚሆነው: Ref ከታመነው SMS ጋር በትክክል ሲመሳሰል (substring አይደለም)
+//                  + ብሩ ≥ የሚጠበቀው መጠን + Ref ከዚህ በፊት ጥቅም ላይ ካልዋለ።
+// =====================================================================
+function normRef(r) { return String(r || "").trim().toLowerCase(); }
+
+function isPlausibleRef(r) {
+  r = String(r || "").trim();
+  return r.length >= 8 && r.length <= 30 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
+}
+
+function parseBankSms(text) {
+  var t = String(text || ""), refs = [], m;
+  var reFT = /\b(FT[A-Z0-9]{6,30})\b/gi;
+  while ((m = reFT.exec(t))) refs.push(m[1]);
+  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=)\s*(?:is|:)?\s*([A-Z0-9]{8,30})/gi;
+  while ((m = reTx.exec(t))) refs.push(m[1]);
+  refs = refs.filter(isPlausibleRef).map(normRef);
+  var amt = null;
+  var am = t.match(/\b(?:etb|birr|br)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr)\b/i);
+  if (am) amt = parseFloat(String(am[1] || am[2]).replace(/,/g, ""));
+  return { refs: refs, amount: isNaN(amt) ? null : amt };
+}
+
+// ለአንድ ጠረጴዛ Ref የሚስማማ የታመነ SMS ይፈልጋል
+function matchSmsToOrder(smsTexts, cref, expected) {
+  if (!isPlausibleRef(cref)) return { status: "none" };
+  var sawRef = null;
+  for (var i = 0; i < smsTexts.length; i++) {
+    var low = smsTexts[i].toLowerCase();
+    var p = parseBankSms(smsTexts[i]);
+    var tokens = low.split(/[^a-z0-9]+/);
+    var hit = p.refs.indexOf(cref) !== -1 || tokens.indexOf(cref) !== -1;   // ሙሉ ቃል ብቻ
+    if (!hit) continue;
+    sawRef = p;
+    if (expected > 0 && p.amount !== null && p.amount + 0.009 >= expected) return { status: "ok", sms: p };
+  }
+  return sawRef ? { status: "amount", sms: sawRef } : { status: "none" };
+}
+
+// የተለያዩ SMS Forwarder መተግበሪያዎች የተለያየ የ JSON ቅርጽ ይልካሉ:
+//  {text}  {body}  {message}  {payload:{message}}  {data:{text}}  ወይም ተራ ጽሑፍ።
+// ከታወቁት መስኮች ካልተገኘ ሙሉውን ነገር ወደ ጽሑፍ በመቀየር ይፈልጋል።
+function extractSmsText(v) {
+  if (v === null || v === undefined) return "";
+  if (typeof v !== "object") return String(v);
+  var keys = ["text", "message", "body", "msg", "content", "sms"];
+  var nests = [v, v.payload, v.data, v.sms, v.message];
+  for (var n = 0; n < nests.length; n++) {
+    var o = nests[n];
+    if (!o || typeof o !== "object") continue;
+    for (var i = 0; i < keys.length; i++) {
+      if (typeof o[keys[i]] === "string" && o[keys[i]]) return o[keys[i]];
+    }
+  }
+  try { return JSON.stringify(v); } catch (e) { return ""; }
+}
+
+function autoCheckIncomingSmsFromCloud() {
+  if (!isDbReady() || !bizId) return;
+  var pendingTables = Object.keys(payRefs).filter(function (tId) {
+    return isPlausibleRef(payRefs[tId]) && payNotes[tId] !== "✅ Verified by Cashier";
+  });
+  if (pendingTables.length === 0) return;
+
+  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/incoming_sms.json?orderBy=\"$key\"&limitToLast=50")
+    .then(function (r) { return r.json(); })
+    .then(function (smsMap) {
+      if (!smsMap || typeof smsMap !== "object" || smsMap.error) return;
+      var texts = Object.keys(smsMap).map(function (k) { return extractSmsText(smsMap[k]); });
+
+      var changed = false, approved = [];
+      pendingTables.forEach(function (tId) {
+        var cref = normRef(payRefs[tId]);
+        if (usedRefs.indexOf(cref) !== -1) return;           // ቀድሞ ጥቅም ላይ ውሏል
+        var exp = parseFloat(payAmts[tId]) || 0;
+        var res = matchSmsToOrder(texts, cref, exp);
+
+        if (res.status === "ok") {
+          usedRefs.unshift(cref);                             // አሁን ብቻ "ጥቅም ላይ ዋለ" ይደረጋል
+          if (kitchenStatus[tId] === "pending_pay") kitchenStatus[tId] = "new";
+          payNotes[tId] = "✅ Verified by Cashier";
+          approved.push(tId); changed = true;
+        } else if (res.status === "amount" && String(payNotes[tId]).indexOf("⚠️ SMS") === -1) {
+          payNotes[tId] = String(payNotes[tId] || "") + " ⚠️ SMS ተገኝቷል ግን ብሩ አይሟላም (" + res.sms.amount + " < " + exp + ")";
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
+        localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
+        localStorage.setItem("hpay", JSON.stringify(payNotes));
+      }
+      if (approved.length) {
+        playOrderBeep('normal');
+        msg("✅ Auto-SMS: " + approved.map(function (t) { return tx[lg].tw + " " + t; }).join(", "));
+      }
+      if (changed) {
+        drT(); renderQuickOrders(); renderWaiterAlerts(); renderKitchen();
+        if (cId) opT(cId);
+      }
+    }).catch(function () {});
+}
+
+setInterval(autoCheckIncomingSmsFromCloud, 6000);

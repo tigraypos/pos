@@ -1,4 +1,4 @@
-var CACHE_NAME = 'tigray-pos-v1';
+var CACHE_NAME = 'tigray-pos-v2';
 var ASSETS = [
   './index.html',
   './hotel.html',
@@ -43,30 +43,18 @@ self.addEventListener('fetch', function (e) {
       e.request.url.indexOf('identitytoolkit') !== -1 ||
       e.request.url.indexOf('securetoken') !== -1) return;
   
-  // ✅ ለHTML ገጾች - Network first (አዲስ ይሁን)
-  if (e.request.mode === 'navigate' || e.request.destination === 'document') {
-    e.respondWith(
-      fetch(e.request).catch(function () {
-        return caches.match(e.request, { ignoreSearch: true });
-      })
-    );
-    return;
-  }
-  
-  // ✅ ለሌሎች ፋይሎች (CSS, JS, ምስሎች) - Cache first
+  if (e.request.method !== 'GET' || e.request.url.indexOf('http') !== 0) return;
+
+  // ሁሉም ፋይሎች (HTML, JS, CSS): Network first — ማስተካከያዎች ወዲያው ይደርሳሉ፤ ኢንተርኔት ከሌለ ከ cache ይነበባል
   e.respondWith(
-    caches.match(e.request).then(function (cached) {
-      if (cached) return cached;
-      return fetch(e.request).then(function (fetchRes) {
-        // ስኬታማ ከሆነ cache አድርግ
-        if (fetchRes && fetchRes.status === 200) {
-          var clone = fetchRes.clone();
-          caches.open(CACHE_NAME).then(function (cache) {
-            cache.put(e.request, clone);
-          });
-        }
-        return fetchRes;
-      });
+    fetch(e.request).then(function (res) {
+      if (res && res.status === 200 && res.type === 'basic') {
+        var clone = res.clone();
+        caches.open(CACHE_NAME).then(function (cache) { cache.put(e.request, clone); });
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(e.request, { ignoreSearch: true });
     })
   );
 });

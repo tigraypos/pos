@@ -181,6 +181,8 @@ var setI18n = {
     saveAll: "💾 ሁሉንም ቅንብሮች እና ኮዶች አስቀምጥ",
     savedOk: "✅ ሁሉም ቅንብሮች እና ኮዶች በተሳካ ሁኔታ ተቀምጠዋል!",
     errPinLen: "ሁሉም PIN ቁጥሮች ቢያንስ ባለ 4 አሃዝ መሆን አለባቸው!",
+    errDupPin: "⚠️ የባለቤት፣ ካሸር፣ ኩሽና እና አስተናጋጅ PIN ተመሳሳይ መሆን የለበትም!",
+    errWPinDup: "⚠️ ይህ PIN ከሌላ የሰራተኛ PIN ጋር ተመሳሳይ ነው!",
     errDupPin: "⚠️ የባለቤት፣ የካሸር እና የኩሽና PIN ተመሳሳይ መሆን የለባቸውም!",
     keyOk: "✅ የአገልግሎት ጊዜዎ በ {d} ቀናት ታድሷል!",
     keyBad: "❌ የተሳሳተ የፍቃድ ቁልፍ ነው!"
@@ -209,7 +211,8 @@ var setI18n = {
     saveAll: "💾 ኩሎም ምድላዋትን ኮዳትን ዓቅብ",
     savedOk: "✅ ኩሎም ምድላዋትን ኮዳትን ብትኽክል ተዓቂቦም ኣለዉ!",
     errPinLen: "ኩሎም PIN ቁጽርታት ብውሕዱ ባዓል 4 ኣሃዝ ክኾኑ ኣለዎም!",
-    errDupPin: "⚠️ ናይ ዋና፣ ካሸርን ኩሽናን PIN ተመሳሳሊ ክኸውን የብሉን!",
+    errDupPin: "⚠️ ናይ ዋና፣ ካሸር፣ ኩሽናን ኣስተናጋጅን PIN ተመሳሳሊ ክኸውን የብሉን!",
+    errWPinDup: "⚠️ እዚ PIN ብካልእ ሚና ተጠቒሙ ኣሎ!",
     keyOk: "✅ ግዜ ኣገልግሎትኩም ብ {d} መዓልታት ተሐዲሱ ኣሎ!",
     keyBad: "❌ ዝተጋገየ ናይ ፍቓድ ቁልፊ እዩ!"
   },
@@ -237,6 +240,8 @@ var setI18n = {
     saveAll: "💾 Save All Settings & Codes",
     savedOk: "✅ All settings and codes saved successfully!",
     errPinLen: "All PINs must be at least 4 digits!",
+    errDupPin: "⚠️ Owner, Cashier, Kitchen and Waiter PINs must all be different!",
+    errWPinDup: "⚠️ This PIN is already used by another role!",
     errDupPin: "⚠️ Owner, Cashier, and Kitchen PINs must be different!",
     keyOk: "✅ License renewed for {d} days!",
     keyBad: "❌ Invalid License Key!"
@@ -317,6 +322,11 @@ function addWaiterStaff() {
   var pn = document.getElementById('newWPin').value.trim();
   var tb = document.getElementById('newWTbls').value.trim() || "1-100";
   if (!nm || pn.length < 4) { alert("እባክዎ የአስተናጋጁን ስም እና ባለ 4 አሃዝ PIN ያስገቡ!"); return; }
+  var tt = setI18n[curSetLg] || setI18n['am'];
+  var taken = [document.getElementById('setOwnerPin').value.trim(), document.getElementById('setCashierPin').value.trim(),
+               document.getElementById('setWaiterPin').value.trim(), document.getElementById('setKitchenPin').value.trim()]
+              .concat(waitersList.map(function (w) { return String(w.pin); }));
+  if (taken.indexOf(pn) !== -1) { alert(tt.errWPinDup); return; }
   waitersList.push({ name: nm, pin: pn, tables: tb });
   document.getElementById('newWName').value = "";
   document.getElementById('newWPin').value = "";
@@ -334,18 +344,28 @@ function applyNewLicenseKey() {
   var dayCheck = ((devId + days) * 7) % 899 + 100;
 
   if (!isNaN(days) && parts[0] === String(baseCode) && parts[2] === String(dayCheck) && days > 0) {
-    var curExp = Math.max(expTime, Date.now());
-    expTime = curExp + (days * 24 * 60 * 60 * 1000);
-    localStorage.setItem('sys_exp_time', String(expTime));
-    document.getElementById('setExpDate').innerText = new Date(expTime).toLocaleDateString();
-    document.getElementById('setNewKeyIn').value = "";
-    if (isDbReady()) {
-      fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/security.json", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ activeKey: raw, expTime: expTime, suspended: false })
-      }).catch(function() {});
+    var newExp = Math.max(expTime, Date.now()) + (days * 24 * 60 * 60 * 1000);
+
+    function applyLocal() {
+      expTime = newExp;
+      localStorage.setItem('sys_exp_time', String(expTime));
+      document.getElementById('setExpDate').innerText = new Date(expTime).toLocaleDateString();
+      document.getElementById('setNewKeyIn').value = "";
+      alert(t.keyOk.replace("{d}", days));
     }
-    alert(t.keyOk.replace("{d}", days));
+
+    if (!isDbReady()) { applyLocal(); return; }
+    // ክላውድ መጀመሪያ ይዘምናል፤ ያለዚያ checkRemoteStatus የድሮውን ቀን መልሶ ያስገባል
+    fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/security.json", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ activeKey: raw, expTime: newExp })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      applyLocal();
+    }).catch(function () {
+      alert("❌ እድሳቱ ወደ ክላውድ አልተመዘገበም። ኢንተርኔት ይፈትሹና እንደገና ይሞክሩ።");
+    });
   } else {
     alert(t.keyBad);
   }
@@ -368,7 +388,7 @@ function saveAllSettings() {
   if (op.length < 4 || cp.length < 4 || wp.length < 4 || kp.length < 4) {
     alert(t.errPinLen); return;
   }
-  if (op === cp || op === kp || cp === kp) {
+  if (new Set([op, cp, wp, kp]).size < 4) {
     alert(t.errDupPin); return;
   }
 
@@ -389,14 +409,14 @@ function saveAllSettings() {
   localStorage.setItem('sys_waiters_list', JSON.stringify(waitersList));
 
   if (isDbReady()) {
-    fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + ".json", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        info: { name: n, type: bizType, banks: newBanks, waiterCfg: newWCfg, waiters: waitersList, tablesCount: tcVal, roomsCount: rmcVal },
-        security: { pins: newPins }
-      })
-    }).catch(function() {});
+    var base = DB_URL + "/stores/" + encodeURIComponent(bizId);
+    var jh = { "Content-Type": "application/json" };
+    // PATCH በ /info ላይ ብቻ: items እና ሌሎች የ info ልጆች ይጠበቃሉ
+    fetch(base + "/info.json", { method: "PATCH", headers: jh,
+      body: JSON.stringify({ name: n, type: bizType, banks: newBanks, waiterCfg: newWCfg, waiters: waitersList, tablesCount: tcVal, roomsCount: rmcVal })
+    }).catch(function () {});
+    // PIN ዎች ብቻ: expTime እና suspended አይነኩም
+    fetch(base + "/security/pins.json", { method: "PUT", headers: jh, body: JSON.stringify(newPins) }).catch(function () {});
   }
 
   alert(t.savedOk);

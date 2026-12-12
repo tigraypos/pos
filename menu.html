@@ -90,6 +90,24 @@ function setText(id, txt) {
   if (el) el.innerText = txt;
 }
 
+
+function isPlausibleRef(r) {
+  r = String(r || "").trim();
+  return r.length >= 8 && r.length <= 30 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
+}
+function parseBankSms(text) {
+  var t = String(text || ""), refs = [], m;
+  var reFT = /\b(FT[A-Z0-9]{6,30})\b/gi;
+  while ((m = reFT.exec(t))) refs.push(m[1]);
+  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=)\s*(?:is|:)?\s*([A-Z0-9]{8,30})/gi;
+  while ((m = reTx.exec(t))) refs.push(m[1]);
+  refs = refs.filter(isPlausibleRef).map(function (x) { return x.toLowerCase(); });
+  var amt = null;
+  var am = t.match(/\b(?:etb|birr|br)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr)\b/i);
+  if (am) amt = parseFloat(String(am[1] || am[2]).replace(/,/g, ""));
+  return { refs: refs, amount: isNaN(amt) ? null : amt };
+}
+
 var urlParams = new URLSearchParams(window.location.search);
 var custBiz = urlParams.get('biz') || localStorage.getItem('sys_biz_id') || "biz_000000";
 var custTable = urlParams.get('table') || "1";
@@ -422,21 +440,36 @@ function sendCustOrder() {
   }
   var grandTot = subTot + tipVal;
 
-  // 👇 Regex ማረጋገጫ
+  // 👇 የተሻሻለ የSMS እና የRef ቁጥር ማረጋገጫ
+  var extractedRef = "";
   if (m !== 'cash') {
-    var lowSms = ref.toLowerCase();
-    var hasBankName = /cbe|telebirr|awash|dashen|abyssinia|berhan|zemen|mpesa/i.test(lowSms);
-    var hasTxWord = /transfer|credited|debited|paid|received|transaction|ref|sms|የተላከ|ደርሶኛል/i.test(lowSms);
-    var hasAmt = lowSms.indexOf(String(Math.floor(grandTot))) !== -1;
-
-    if (!(hasBankName && hasTxWord && hasAmt)) {
-      alert("🚨 እባክዎ ትክክለኛውን የባንክ SMS ያስገቡ! (የባንክ ስም፣ የግብይት ቁጥር እና ትክክለኛው የብር መጠን መኖር አለባቸው)");
+    if (!ref || ref.length < 25) {
+      alert(t.errSms);
       return;
     }
+
+    var lowSms = ref.toLowerCase();
+    var hasBankName = /cbe|telebirr|awash|dashen|abyssinia|berhan|zemen|mpesa|commercial bank|ንግድ ባንክ|ቴሌብር/i.test(lowSms);
+    var hasTxWord = /transfer|credited|debited|paid|received|transaction|ref|ft\d+|የተላከ|ተቀብለዋል|ደርሶኛል/i.test(lowSms);
+    if (!hasBankName || !hasTxWord) {
+      alert("🚨 እባክዎ ትክክለኛውን የባንክ ወይም የቴሌብር SMS ሙሉውን ኮፒ አድርገው ያስገቡ!");
+      return;
+    }
+
+    var parsed = parseBankSms(ref);
+    if (parsed.refs.length === 0) {
+      alert("🚨 በ SMS ውስጥ የክፍያ መለያ ቁጥር (Transaction/Ref ID) አልተገኘም! ሙሉውን SMS ይለጥፉ።");
+      return;
+    }
+    if (parsed.amount === null || parsed.amount + 0.009 < grandTot) {
+      alert(t.errAmt.replace("{amt}", grandTot));
+      return;
+    }
+    extractedRef = parsed.refs[0].toUpperCase();
   }
 
   var newCode = "#ORD-" + Math.floor(1000 + Math.random() * 9000);
-  var paySummary = (m === 'cash') ? "💵 በካሽ (Cash)" : ("🏦 " + m.toUpperCase() + " (SMS ተልኳል - ማረጋገጫ ይጠብቃል)");
+  var paySummary = (m === 'cash') ? "💵 በካሽ (Cash)" : ("🏦 " + m.toUpperCase() + " (Ref: " + extractedRef + ")");
   if (tipVal > 0) paySummary += " | 🎁 Tip: " + tipVal + " ETB";
 
   var ownInjEl = document.getElementById('cOwnInjera');
@@ -447,7 +480,8 @@ function sendCustOrder() {
     table: tNum,
     items: cCart,
     payment: paySummary,
-    ref: ref,
+    ref: extractedRef,     // ንጹህ የባንክ Ref ቁጥር (ለDuplicate Check እና ለAuto-Match)
+    fullSms: ref,          // ሙሉ SMS ጽሑፍ (ካሸሩ እንዲያየው)
     orderCode: newCode,
     tip: tipVal,
     ownInjera: hasOwnInjera,
@@ -468,10 +502,14 @@ function sendCustOrder() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(orderData)
     })
-    .then(function () { onDone(); })
-    .catch(function () {
-      alert(t.errOffline);
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);   // Firebase "permission denied" ምላሽ ነው፣ ስህተት አይደለም ብሎ አይታለፍም
       onDone();
+    })
+    .catch(function () {
+      // ትዕዛዙ አልተላከም: cart በስልኩ ላይ ይቆያል፣ እንደገና መሞከር ይቻላል
+      alert(t.errOffline);
+      if (btn) { btn.disabled = false; btn.innerText = t.send; }
     });
   } else {
     var offlineQueue = safeParse('cust_offline_orders', []);
