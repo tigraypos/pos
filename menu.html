@@ -466,7 +466,12 @@ function sendCustOrder() {
       alert("🚨 እባክዎ ትክክለኛውን የባንክ ወይም የቴሌብር SMS ሙሉውን ኮፒ አድርገው ያስገቡ!");
       return;
     }
-
+var recvWords = /credited|received|ተቀብለዋል|ደርሶዎታል|ተቐቢሎም|ተቐቢልኩም|ተቀቢልኩም|ገቢ\s*ሆኗል|ገቢ\s*ኮይኑ|ኣታዊ\s*ኮይኑ/i;
+var sentWords = /debited|transferred|sent to|paid to|ልከዋል|ከፍለዋል|ተላልፏል|ተቀንሷል|ወጪ\s*ሆኗል|ወጻኢ|ወፃኢ|ልኢኽኩም|ልኢኹም|ከፊልኩም|ተመሓላሊፉ/i;
+if (recvWords.test(lowSms) && !sentWords.test(lowSms)) {
+  alert("🚨 ይህ ብር የተቀበሉበት SMS ነው። እባክዎ ብር የላኩበትን SMS ይለጥፉ!");
+  return;
+}
     var parsed = parseBankSms(ref);
     if (parsed.refs.length === 0) {
       alert("🚨 በ SMS ውስጥ የክፍያ መለያ ቁጥር (Transaction/Ref ID) አልተገኘም! ሙሉውን SMS ይለጥፉ።");

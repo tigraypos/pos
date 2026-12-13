@@ -47,7 +47,16 @@ var FBAuth = (function () {
     return idt("sendOobCode", { requestType: "PASSWORD_RESET", email: email });
   }
   function info() { return load(); }
-  function isOwner() { var a = load(); return !!(a && a.uid && a.refreshToken); }
+  function isAuthed() { var a = load(); return !!(a && a.uid && a.refreshToken); }
+  function isOwner() { var a = load(); return !!(a && a.uid && a.refreshToken && a.role !== "cashier"); }
+  function signInCashier(email, pw) {
+    return idt("signInWithPassword", { email: email, password: pw, returnSecureToken: true })
+      .then(function (d) { adopt(d, email); var a = load(); a.role = "cashier"; save(a); return d; });
+  }
+  function createUser(email, pw) {   // አዲስ መለያ ይፈጥራል፤ የባለቤቱን ክፍለ ጊዜ አይቀይርም
+    return idt("signUp", { email: email, password: pw, returnSecureToken: false })
+      .then(function (d) { return { uid: d.localId }; });
+  }
   function logout() {
     try { localStorage.removeItem(KEY); } catch (e) {}
     mem = { idToken: "", exp: 0 };
@@ -88,5 +97,5 @@ var FBAuth = (function () {
       });
     });
   }
-  return { signUp: signUp, signIn: signIn, reset: reset, info: info, isOwner: isOwner, logout: logout, token: token, db: db };
+  return { signUp: signUp, signIn: signIn, reset: reset, info: info, isOwner: isOwner, isAuthed: isAuthed, signInCashier: signInCashier, createUser: createUser, logout: logout, token: token, db: db };
 })();

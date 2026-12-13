@@ -763,8 +763,8 @@ function verifyPastedSms() {
   }
 
   // 1. የባለቤቱ የባንክ ወይም የቴሌብር አካውንት መኖሩን መፈተሽ (ሌላ ሆቴል እንዳይሆን)
-    var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || sms.indexOf("127") !== -1;
-  var hasAccConfigured = Boolean(bankAcc.cbe || bankAcc.oth);
+        var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || /\b127\b/.test(sms);
+      var hasAccConfigured = Boolean(bankAcc.cbe || bankAcc.oth);
   var isOurAccount = isTelebirr || matchAcc(bankAcc.cbe) || matchAcc(bankAcc.oth);
   // 2. የዛሬ ቀን መኖሩን መፈተሽ (የሌላ ጊዜ/የድሮ SMS እንዳይሆን)
   var d = new Date();
@@ -1573,7 +1573,7 @@ function isSmsValidForTodayAndAcc(rawSms) {
   var sms = String(rawSms || "").toLowerCase();
   if (isDebitSms(sms)) return false;
 
-  var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || sms.indexOf("127") !== -1;
+    var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || /\b127\b/.test(sms);
   var isCbe = sms.indexOf("cbe") !== -1 || sms.indexOf("https://cbe.com.et") !== -1;
 
   if (!isTelebirr) {
@@ -1606,8 +1606,12 @@ function autoCheckIncomingSmsFromCloud() {
   }).then(function (r) { return r.json(); })
     .then(function (smsMap) {
       if (!smsMap || typeof smsMap !== "object" || smsMap.error) return;
-      var texts = Object.keys(smsMap).map(function (k) { return extractSmsText(smsMap[k]); }).filter(isSmsValidForTodayAndAcc);
-
+    var texts = Object.keys(smsMap).map(function (k) {
+  var v = smsMap[k];
+  var ts = (v && typeof v === "object") ? Number(v.ts) : 0;
+  if (ts && Date.now() - ts > 6 * 3600 * 1000) return "";
+  return extractSmsText(v);
+}).filter(Boolean).filter(isSmsValidForTodayAndAcc); 
       var changed = false, approved = [];
          pendingTables.forEach(function (tId) {
         var cref = normRef(payRefs[tId]);

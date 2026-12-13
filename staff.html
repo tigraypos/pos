@@ -23,6 +23,9 @@
   <p style="color:#cbd5e1;font-size:13px;">ከድርጅቱ ባለቤት ያገኙትን ባለ 5 አሃዝ <b>Staff Join ID (Device ID)</b> ያስገቡ፦</p>
 
   <input type="number" id="joinDevIdIn" inputmode="numeric" placeholder="ለምሳሌ: 54321" onkeyup="if(event.key==='Enter')joinStore()">
+  <p style="color:#cbd5e1;font-size:12px;margin:10px 0 4px;">ካሸር ከሆኑ (ራስ-ሰር SMS ማረጋገጫ) የካሸር መለያ ያስገቡ፦</p>
+  <input type="email" id="cashEmail" placeholder="Cashier Email">
+  <input type="password" id="cashPw" placeholder="Cashier Password">
   <button type="button" id="btnJoin" class="bg" onclick="joinStore()">🔗 ከድርጅቱ ጋር ተገናኝ (Connect)</button>
   <button type="button" class="by" onclick="window.location.href='index.html'">⬅️ ወደ ዋናው መግቢያ ተመለስ</button>
 
@@ -30,6 +33,7 @@
   <div style="margin-top:18px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
 </div>
 
+<script src="auth.js"></script>
 <script>
 // ⚠️ የራስህን ትክክለኛ የ Firebase URL እዚህ አስገባ፦
 
@@ -108,10 +112,19 @@ function joinStore() {
         }
       }
 
-      setMsg("✅ ተገናኝቷል! ወደ " + info.name + " በመግባት ላይ...", false);
-      setTimeout(function () {
-        window.location.href = (info.type === "hotel" || info.type === "univ") ? "hotel.html" : "shop.html";
-      }, 800);
+      var goPage = (info.type === "hotel" || info.type === "univ") ? "hotel.html" : "shop.html";
+      var cEm = (document.getElementById("cashEmail").value || "").trim();
+      var cPw = document.getElementById("cashPw").value || "";
+      var go = function () {
+        setMsg("✅ ተገናኝቷል! ወደ " + info.name + " በመግባት ላይ...", false);
+        setTimeout(function () { window.location.href = goPage; }, 800);
+      };
+      if (!cEm) { FBAuth.logout(); go(); return; }
+      FBAuth.signInCashier(cEm, cPw).then(go).catch(function () {
+        btn.disabled = false;
+        btn.innerText = "🔗 ከድርጅቱ ጋር ተገናኝ (Connect)";
+        setMsg("❌ የካሸር Email ወይም Password ትክክል አይደለም!", true);
+      });
     })
     .catch(function () {
       btn.disabled = false;

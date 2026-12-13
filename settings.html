@@ -146,15 +146,25 @@ var pins = safeParse('sys_pins', { owner: "1111", cashier: "2222", waiter: "3333
 var wCfg = safeParse('sys_waiter_cfg', { mode: "all" });
 var waitersList = safeParse('sys_waiters_list', []);
 var currentRole = sessionStorage.getItem('sys_role') || "";
-
 if (currentRole !== "owner") {
-  var ask = prompt("🔒 ወደ ቅንብር (Settings) ለመግባት የባለቤት (Owner) PIN ያስገቡ፦");
-  if (ask !== String(pins.owner)) {
-    alert("❌ የተሳሳተ PIN! ወደ ቅንብር መግባት አይችሉም።");
-    window.location.href = (bizType === 'hotel' || bizType === 'univ') ? 'hotel.html' : 'shop.html';
-  } else {
-    sessionStorage.setItem('sys_role', 'owner');
-  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;background:#0f172a;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
+    ov.innerHTML = '<div style="background:#fff;border-radius:14px;padding:20px;width:100%;max-width:340px;text-align:center">' +
+      '<div style="font-weight:bold;margin-bottom:10px">🔒 የባለቤት (Owner) PIN ያስገቡ</div>' +
+      '<input id="gatePin" type="password" inputmode="numeric" autocomplete="off" style="width:100%;padding:12px;font-size:20px;text-align:center;box-sizing:border-box">' +
+      '<button id="gateOk" style="width:100%;margin-top:10px;padding:12px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-weight:bold">OK</button>' +
+      '<button id="gateBack" style="width:100%;margin-top:8px;padding:10px;background:#475569;color:#fff;border:0;border-radius:8px">⬅️ ተመለስ</button>' +
+      '<div id="gateErr" style="color:#dc2626;margin-top:8px;font-size:13px"></div></div>';
+    document.body.appendChild(ov);
+    var home = (bizType === 'hotel' || bizType === 'univ') ? 'hotel.html' : 'shop.html';
+    document.getElementById("gateBack").onclick = function () { window.location.href = home; };
+    document.getElementById("gateOk").onclick = function () {
+      var v = String(document.getElementById("gatePin").value || "").trim();
+      if (v === String(pins.owner).trim()) { sessionStorage.setItem('sys_role', 'owner'); ov.remove(); }
+      else document.getElementById("gateErr").innerText = "❌ የተሳሳተ PIN!";
+    };
+  });
 }
 var setI18n = {
   am: {
@@ -430,5 +440,34 @@ function goBackHome() {
 changeSetLang();
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}</script>
+<div id="cashierBox" style="max-width:520px;margin:20px auto;padding:14px;border-radius:12px;background:#1e293b;color:#e2e8f0;font-family:sans-serif;">
+  <h3 style="margin:0 0 6px;color:#38bdf8;">🧾 የካሸር መለያ (ለራስ-ሰር SMS ማረጋገጫ)</h3>
+  <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;">ይህ መለያ የ SMS ማረጋገጫን ብቻ ነው የሚፈቅደው፤ PIN እና ሽያጭ አይነካም። ባለቤቱ ገብቶ ሳለ ብቻ ይፍጠሩ።</p>
+  <input type="email" id="csEmail" placeholder="Cashier Email" style="width:100%;padding:10px;margin:4px 0;box-sizing:border-box;">
+  <input type="password" id="csPw" placeholder="Password (6+)" style="width:100%;padding:10px;margin:4px 0;box-sizing:border-box;">
+  <button type="button" onclick="makeCashier()" style="width:100%;padding:10px;margin-top:6px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-weight:bold;">➕ የካሸር መለያ ፍጠር</button>
+  <button type="button" onclick="removeCashiers()" style="width:100%;padding:10px;margin-top:6px;background:#b91c1c;color:#fff;border:0;border-radius:8px;font-weight:bold;">🗑️ ሁሉንም የካሸር መለያዎች አስወግድ</button>
+  <p id="csMsg" style="font-size:13px;margin:8px 0 0;"></p>
+</div>
+<script src="auth.js"></script>
+<script>
+function csSay(t, bad) { var e = document.getElementById("csMsg"); e.style.color = bad ? "#f87171" : "#4ade80"; e.innerText = t; }
+function csBiz() { return encodeURIComponent(localStorage.getItem("sys_biz_id") || ""); }
+function makeCashier() {
+  var em = (document.getElementById("csEmail").value || "").trim(), pw = document.getElementById("csPw").value || "";
+  if (!FBAuth.isOwner()) { csSay("❌ በባለቤት Email መግባት አለብዎት!", true); return; }
+  if (!em || pw.length < 6) { csSay("❌ Email እና 6+ ፊደል Password ያስገቡ!", true); return; }
+  FBAuth.createUser(em, pw)
+    .then(function (u) { return FBAuth.db("PUT", "/stores/" + csBiz() + "/cashiers/" + u.uid, true); })
+    .then(function () { csSay("✅ የካሸር መለያ ተፈጥሯል። በካሸሩ ስልክ staff.html ላይ ይጠቀሙት።", false); })
+    .catch(function (e) { csSay("❌ " + (e && e.message ? e.message : "ስህተት") + " (Email ቀድሞ ከተመዘገበ ሌላ ይጠቀሙ)", true); });
+}
+function removeCashiers() {
+  if (!FBAuth.isOwner()) { csSay("❌ በባለቤት Email መግባት አለብዎት!", true); return; }
+  if (!confirm("ሁሉም የካሸር መለያዎች ከዚህ ድርጅት ይወገዳሉ። እርግጠኛ ነዎት?")) return;
+  FBAuth.db("DELETE", "/stores/" + csBiz() + "/cashiers").then(function () { csSay("✅ ተወግደዋል።", false); })
+    .catch(function () { csSay("❌ አልተሳካም።", true); });
+}
+</script>
 </body>
 </html>
