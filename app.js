@@ -1536,10 +1536,11 @@ function extractSmsText(v) {
   }
   try { return JSON.stringify(v); } catch (e) { return ""; }
 }
-
 function isSmsValidForTodayAndAcc(rawSms) {
   var sms = String(rawSms || "").toLowerCase();
   var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || sms.indexOf("127") !== -1;
+  var isCbe = sms.indexOf("cbe") !== -1 || sms.indexOf("https://cbe.com.et") !== -1;
+
   if (!isTelebirr) {
     function matchAcc(accStr) {
       var clean = String(accStr || "").replace(/\s+/g, "").toLowerCase();
@@ -1548,6 +1549,9 @@ function isSmsValidForTodayAndAcc(rawSms) {
     var hasBankAcc = Boolean(bankAcc.cbe || bankAcc.oth);
     if (hasBankAcc && !(matchAcc(bankAcc.cbe) || matchAcc(bankAcc.oth))) return false;
   }
+
+  // CBE ቀን ስለማይጽፍ በአካውንት ቁጥሩ እና በልዩ Ref ኮዱ ብቻ ያልፋል
+  if (isCbe) return true;
 
   var d = new Date();
   var day = String(d.getDate()).padStart(2, "0");
