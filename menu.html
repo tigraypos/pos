@@ -97,13 +97,19 @@ function isPlausibleRef(r) {
 }
 function parseBankSms(text) {
   var t = String(text || ""), refs = [], m;
-  var reFT = /\b(FT[A-Z0-9]{6,30})\b/gi;
+  var reFT = /\b(FT[A-Z0-9]{6,35})\b/gi;
   while ((m = reFT.exec(t))) refs.push(m[1]);
-  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
+  var reUrlId = /[?&]id=([A-Z0-9]{6,35})/gi;
+  while ((m = reUrlId.exec(t))) refs.push(m[1]);
+  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,35})/gi;
   while ((m = reTx.exec(t))) refs.push(m[1]);
+  var reFallback = /\b([A-Z0-9]{10,16})\b/g;
+  while ((m = reFallback.exec(t))) {
+    if (/[A-Z]/.test(m[1]) && /\d/.test(m[1])) refs.push(m[1]);
+  }
   refs = refs.filter(function(r) {
     r = String(r || "").trim();
-    return r.length >= 6 && r.length <= 30 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
+    return r.length >= 6 && r.length <= 35 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
   }).map(function(r) { return r.toLowerCase(); });
   var amt = null;
   var am = t.match(/(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)/i);
