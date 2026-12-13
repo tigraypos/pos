@@ -97,25 +97,28 @@ function isPlausibleRef(r) {
 }
 function parseBankSms(text) {
   var t = String(text || ""), refs = [], m;
-  var reFT = /\b(FT[A-Z0-9]{6,35})\b/gi;
+  var reCbeV2 = /mbreciept\.cbe\.com\.et\/([A-Za-z0-9\-_]{8,45})/gi;
+  while ((m = reCbeV2.exec(t))) refs.push(m[1].replace(/[^A-Za-z0-9]/g, ""));
+  var reFT = /\b(FT[A-Za-z0-9]{5,40})\b/gi;
   while ((m = reFT.exec(t))) refs.push(m[1]);
-  var reUrlId = /[?&]id=([A-Z0-9]{6,35})/gi;
-  while ((m = reUrlId.exec(t))) refs.push(m[1]);
-  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,35})/gi;
+  var reUrlId = /[?&]id=([A-Za-z0-9\-_]{5,45})/gi;
+  while ((m = reUrlId.exec(t))) refs.push(m[1].replace(/[^A-Za-z0-9]/g, ""));
+  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?)\s*(?:is|:|፡)?\s*([A-Za-z0-9]{5,40})/gi;
   while ((m = reTx.exec(t))) refs.push(m[1]);
-  var reFallback = /\b([A-Z0-9]{10,16})\b/g;
+  var reFallback = /\b([A-Za-z0-9]{8,25})\b/g;
   while ((m = reFallback.exec(t))) {
-    if (/[A-Z]/.test(m[1]) && /\d/.test(m[1])) refs.push(m[1]);
+    if (/[A-Za-z]/.test(m[1]) && /\d/.test(m[1])) refs.push(m[1]);
   }
   refs = refs.filter(function(r) {
     r = String(r || "").trim();
-    return r.length >= 6 && r.length <= 35 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
+    return r.length >= 5 && r.length <= 45 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
   }).map(function(r) { return r.toLowerCase(); });
   var amt = null;
   var am = t.match(/(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)/i);
   if (am) amt = parseFloat(String(am[1] || am[2]).replace(/,/g, ""));
   return { refs: refs, amount: isNaN(amt) ? null : amt };
 }
+
 var urlParams = new URLSearchParams(window.location.search);
 var custBiz = urlParams.get('biz') || localStorage.getItem('sys_biz_id') || "biz_000000";
 var custTable = urlParams.get('table') || "1";
