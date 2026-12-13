@@ -763,9 +763,9 @@ function verifyPastedSms() {
   }
 
   // 1. የባለቤቱ የባንክ ወይም የቴሌብር አካውንት መኖሩን መፈተሽ (ሌላ ሆቴል እንዳይሆን)
-  var hasAccConfigured = Boolean(bankAcc.cbe || bankAcc.tb || bankAcc.oth);
-  var isOurAccount = matchAcc(bankAcc.cbe) || matchAcc(bankAcc.tb) || matchAcc(bankAcc.oth);
-
+    var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || sms.indexOf("127") !== -1;
+  var hasAccConfigured = Boolean(bankAcc.cbe || bankAcc.oth);
+  var isOurAccount = isTelebirr || matchAcc(bankAcc.cbe) || matchAcc(bankAcc.oth);
   // 2. የዛሬ ቀን መኖሩን መፈተሽ (የሌላ ጊዜ/የድሮ SMS እንዳይሆን)
   var d = new Date();
   var day = String(d.getDate()).padStart(2, "0");
@@ -1452,9 +1452,11 @@ var initTaxSel = document.getElementById("quickTaxSel");
 if (initTaxSel) initTaxSel.value = String(ri);
 // =====================================================================
 // =====================================================================
-// 🤖 AUTO SMS VERIFICATION (የተሻሻለ - ከ Cloud UsedRefs እና አማርኛ SMS ጋር)
+// =====================================================================
+// 🤖 AUTO SMS VERIFICATION (ትግርኛ፣ አማርኛ እና እንግሊዝኛ ሙሉ በሙሉ የሚያነብ)
 // =====================================================================
 function normRef(r) { return String(r || "").trim().toLowerCase(); }
+
 function isPlausibleRef(r) {
   r = String(r || "").trim();
   if (r.length < 6 || r.length > 30 || !/^[A-Za-z0-9]+$/.test(r) || !/\d/.test(r)) return false;
@@ -1473,21 +1475,16 @@ function saveUsedRefToCloud(cleanRef) {
     usedRefs.unshift(cleanRef);
     localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
   }
-  if (isDbReady() && bizId && /^[a-z0-9]+$/i.test(cleanRef)) {
-    fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/used_refs/" + encodeURIComponent(cleanRef) + ".json", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: "true"
-    }).catch(function () {});
+  if (typeof FBAuth !== "undefined" && FBAuth.isOwner() && bizId && /^[a-z0-9]+$/i.test(cleanRef)) {
+    FBAuth.db("PUT", "/stores/" + encodeURIComponent(bizId) + "/used_refs/" + encodeURIComponent(cleanRef), true).catch(function () {});
   }
 }
 
 function syncUsedRefsFromCloud() {
-  if (!isDbReady() || !bizId) return;
-  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/used_refs.json")
-    .then(function (r) { return r.json(); })
+  if (typeof FBAuth === "undefined" || !FBAuth.isOwner() || !bizId) return;
+  FBAuth.db("GET", "/stores/" + encodeURIComponent(bizId) + "/used_refs")
     .then(function (data) {
-      if (!data || typeof data !== "object" || data.error) return;
+      if (!data || typeof data !== "object") return;
       var changed = false;
       Object.keys(data).forEach(function (k) {
         var c = normRef(k);
@@ -1501,13 +1498,12 @@ function parseBankSms(text) {
   var t = String(text || ""), refs = [], m;
   var reFT = /\b(FT[A-Z0-9]{6,30})\b/gi;
   while ((m = reFT.exec(t))) refs.push(m[1]);
-  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
+  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
   while ((m = reTx.exec(t))) refs.push(m[1]);
   refs = refs.filter(isPlausibleRef).map(normRef);
   var amt = null;
-  var am = t.match(/(?:credited\s+with|received|ተቀብለዋል|ገቢ\s+ሆኗል)[^0-9]{0,15}(?:etb|birr|br)?\.?\s*([\d,]+(?:\.\d+)?)/i) ||
-           t.match(/\b(?:etb|birr|br)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr|ብር)\b/i);
-  if (am) amt = parseFloat(String(am[1] || am[2] || am[3]).replace(/,/g, ""));
+  var am = t.match(/(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)/i);
+  if (am) amt = parseFloat(String(am[1] || am[2]).replace(/,/g, ""));
   return { refs: refs, amount: isNaN(amt) ? null : amt };
 }
 
@@ -1541,18 +1537,40 @@ function extractSmsText(v) {
   try { return JSON.stringify(v); } catch (e) { return ""; }
 }
 
+function isSmsValidForTodayAndAcc(rawSms) {
+  var sms = String(rawSms || "").toLowerCase();
+  var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || sms.indexOf("127") !== -1;
+  if (!isTelebirr) {
+    function matchAcc(accStr) {
+      var clean = String(accStr || "").replace(/\s+/g, "").toLowerCase();
+      return clean.length >= 4 && (sms.indexOf(clean) !== -1 || sms.indexOf(clean.slice(-4)) !== -1);
+    }
+    var hasBankAcc = Boolean(bankAcc.cbe || bankAcc.oth);
+    if (hasBankAcc && !(matchAcc(bankAcc.cbe) || matchAcc(bankAcc.oth))) return false;
+  }
+
+  var d = new Date();
+  var day = String(d.getDate()).padStart(2, "0");
+  var month = String(d.getMonth() + 1).padStart(2, "0");
+  var year = String(d.getFullYear());
+  return sms.indexOf(day + "/" + month + "/" + year) !== -1 ||
+         sms.indexOf(year + "-" + month + "-" + day) !== -1 ||
+         sms.indexOf(day + "-" + month + "-" + year) !== -1;
+}
+
 function autoCheckIncomingSmsFromCloud() {
-  if (!isDbReady() || !bizId) return;
+  if (typeof FBAuth === "undefined" || !FBAuth.isOwner() || !bizId) return;
   var pendingTables = Object.keys(payRefs).filter(function (tId) {
     return isPlausibleRef(payRefs[tId]) && payNotes[tId] !== "✅ Verified by Cashier";
   });
   if (pendingTables.length === 0) return;
 
-  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/incoming_sms.json?orderBy=\"$key\"&limitToLast=50")
-    .then(function (r) { return r.json(); })
+  FBAuth.token().then(function (tok) {
+    return fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/incoming_sms.json?orderBy=\"$key\"&limitToLast=50&auth=" + encodeURIComponent(tok));
+  }).then(function (r) { return r.json(); })
     .then(function (smsMap) {
       if (!smsMap || typeof smsMap !== "object" || smsMap.error) return;
-      var texts = Object.keys(smsMap).map(function (k) { return extractSmsText(smsMap[k]); });
+      var texts = Object.keys(smsMap).map(function (k) { return extractSmsText(smsMap[k]); }).filter(isSmsValidForTodayAndAcc);
 
       var changed = false, approved = [];
       pendingTables.forEach(function (tId) {
@@ -1575,14 +1593,12 @@ function autoCheckIncomingSmsFromCloud() {
       if (changed) {
         localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
         localStorage.setItem("hpay", JSON.stringify(payNotes));
+        drT(); renderQuickOrders(); renderWaiterAlerts(); renderKitchen();
+        if (cId) opT(cId);
       }
       if (approved.length) {
         playOrderBeep('normal');
         msg("✅ Auto-SMS: " + approved.map(function (t) { return tx[lg].tw + " " + t; }).join(", "));
-      }
-      if (changed) {
-        drT(); renderQuickOrders(); renderWaiterAlerts(); renderKitchen();
-        if (cId) opT(cId);
       }
     }).catch(function () {});
 }

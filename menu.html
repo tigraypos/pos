@@ -99,15 +99,17 @@ function parseBankSms(text) {
   var t = String(text || ""), refs = [], m;
   var reFT = /\b(FT[A-Z0-9]{6,30})\b/gi;
   while ((m = reFT.exec(t))) refs.push(m[1]);
-  var reTx = /(?:...|የግብይት\s*ቁጥር(?:ዎ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
+  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
   while ((m = reTx.exec(t))) refs.push(m[1]);
-  refs = refs.filter(isPlausibleRef).map(function (x) { return x.toLowerCase(); });
+  refs = refs.filter(function(r) {
+    r = String(r || "").trim();
+    return r.length >= 6 && r.length <= 30 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
+  }).map(function(r) { return r.toLowerCase(); });
   var amt = null;
-  var am = t.match(/\b(?:etb|birr|br)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr)\b/i);
+  var am = t.match(/(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)/i);
   if (am) amt = parseFloat(String(am[1] || am[2]).replace(/,/g, ""));
   return { refs: refs, amount: isNaN(amt) ? null : amt };
 }
-
 var urlParams = new URLSearchParams(window.location.search);
 var custBiz = urlParams.get('biz') || localStorage.getItem('sys_biz_id') || "biz_000000";
 var custTable = urlParams.get('table') || "1";
@@ -450,7 +452,7 @@ function sendCustOrder() {
 
     var lowSms = ref.toLowerCase();
     var hasBankName = /cbe|telebirr|awash|dashen|abyssinia|berhan|zemen|mpesa|commercial bank|ንግድ ባንክ|ቴሌብር/i.test(lowSms);
-    var hasTxWord = /transfer|credited|debited|paid|received|transaction|ref|ft\d+|የተላከ|ተቀብለዋል|ደርሶኛል/i.test(lowSms);
+      var hasTxWord = /transfer|credited|debited|paid|received|transaction|ref|ft\d+|የተላከ|ተቀብለዋል|ደርሶዎታል|ተቐቢሎም|ዝተንቀሳቀሰ|ልኢኾም|ሰዲዶም/i.test(lowSms);
     if (!hasBankName || !hasTxWord) {
       alert("🚨 እባክዎ ትክክለኛውን የባንክ ወይም የቴሌብር SMS ሙሉውን ኮፒ አድርገው ያስገቡ!");
       return;
