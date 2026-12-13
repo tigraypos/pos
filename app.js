@@ -442,10 +442,14 @@ function renderKitchen() {
     box.innerHTML = '<div style="text-align:center;color:#64748b;padding:20px;">' + d.kitEmpty + '</div>';
   }
 }
-
 function setKitchenStatus(tNum, status) {
+  if (kitchenStatus[tNum] === "pending_pay") {
+    alert("⛔ ክፍያው ገና አልተረጋገጠም! ካሸር ሳያጸድቅ ወደ ኩሽና አይገባም።");
+    return;
+  }
   kitchenStatus[tNum] = status;
   localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
+  
   renderKitchen(); drT(); renderQuickOrders(); renderWaiterAlerts();
   if (status === "ready") { playOrderBeep('normal'); msg("🔔 " + tx[lg].tw + " " + tNum + " — " + tx[lg].kitReady); }
   else { msg("🔥 " + tx[lg].tw + " " + tNum + " — " + tx[lg].kitCooking); }
@@ -549,6 +553,10 @@ function opT(id) {
 }
 function approveBankPayment() {
   if (!cId) return;
+  if (currentRole !== "owner" && currentRole !== "cashier") {
+    alert("❌ ክፍያ ማጽደቅ የሚችለው ካሸር ወይም ባለቤት ብቻ ነው!");
+    return;
+  }
   if (payRefs[cId]) {
     var cleanRef = String(payRefs[cId]).trim().toLowerCase();
     if (usedRefs.indexOf(cleanRef) !== -1) {
@@ -834,8 +842,13 @@ function pay() {
   if (!cId) return;
   var a = ord[cId];
   if (!a || a.length === 0) { msg("⚠️ Empty!"); return; }
-
   var pMode = document.getElementById("tblPayMode")?.value || "cash";
+
+  if (pMode === "bank" && payRefs[cId] && payNotes[cId] !== "✅ Verified by Cashier") {
+    if (!confirm("⚠️ ማስጠንቀቂያ! ይህ የባንክ ክፍያ (Ref: " + payRefs[cId] + ") በ SMS ገና አልተረጋገጠም!\n\nበባለቤቱ ስልክ ብሩ መግባቱን በዓይንዎ አረጋግጠዋል?")) {
+      return;
+    }
+  }
 
   // ✅ በባንክ ክፍያ ሲዘጋ Duplicate Ref መከላከያ
   if (pMode === "bank" && payRefs[cId]) {
@@ -1272,21 +1285,24 @@ function fetchCloudOrders() {
           var pendingDup = Object.keys(payRefs).some(function (t) { return String(t) !== String(tbl) && normRef(payRefs[t]) === cRef; });
           if (usedRefs.indexOf(cRef) !== -1 || pendingDup) fraudAlert = " 🚨 [Duplicate Ref: " + o.ref + "]";
         }
-        var orderTotal = parseFloat(o.tip) > 0 ? parseFloat(o.tip) : 0;
+            var itemsSub = 0;
+        var orderTip = parseFloat(o.tip) > 0 ? parseFloat(o.tip) : 0;
 
         o.items.forEach(function (item) {
           var matched = itm.find(function (m) { return m.id === item.id; });
           var itemName = item.am || item.en || item.ti;
           var autoCat = (matched && matched.cat) || (isDrinkName(itemName) ? "drink" : "food");
-          var srvPrice = matched ? (parseFloat(matched.p) || 0) : (parseFloat(item.p) || 0);   // ዋጋ ከ POS እንጂ ከደንበኛ አይወሰድም
+          var srvPrice = matched ? (parseFloat(matched.p) || 0) : (parseFloat(item.p) || 0);
           var itemQty = Math.max(1, parseInt(item.qty, 10) || 1);
           ord[tbl].push({
             id: item.id || ("qr_" + Date.now()), ti: item.ti || item.am, am: item.am || item.en, en: item.en || item.am,
             p: srvPrice, qty: itemQty, cat: autoCat, ordCode: o.orderCode || ""
           });
-          orderTotal += srvPrice * itemQty;
+          itemsSub += srvPrice * itemQty;
         });
 
+        var orderTax = itemsSub * (rt[ri] / 100);
+        var orderTotal = itemsSub + orderTax + orderTip;   
         if (o.ownInjera) injeraAlerts[tbl] = true;
         if (o.orderCode) ordCodes[tbl] = o.orderCode;
         if (o.payment) payNotes[tbl] = o.payment + fraudAlert;
@@ -1435,33 +1451,66 @@ setText("rmCntDisp", String(rmC));
 var initTaxSel = document.getElementById("quickTaxSel");
 if (initTaxSel) initTaxSel.value = String(ri);
 // =====================================================================
-// 🤖 AUTO SMS VERIFICATION
-// የባለቤቱ ስልክ የሚቀበለው ትክክለኛ SMS (SMS Forwarder → Firebase incoming_sms)
-// ብቻ "የታመነ" ምንጭ ነው። የደንበኛ የለጠፈው SMS ማረጋገጫ አይደለም።
-// ማጽደቅ የሚሆነው: Ref ከታመነው SMS ጋር በትክክል ሲመሳሰል (substring አይደለም)
-//                  + ብሩ ≥ የሚጠበቀው መጠን + Ref ከዚህ በፊት ጥቅም ላይ ካልዋለ።
+// =====================================================================
+// 🤖 AUTO SMS VERIFICATION (የተሻሻለ - ከ Cloud UsedRefs እና አማርኛ SMS ጋር)
 // =====================================================================
 function normRef(r) { return String(r || "").trim().toLowerCase(); }
-
 function isPlausibleRef(r) {
   r = String(r || "").trim();
-  return r.length >= 8 && r.length <= 30 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
+  if (r.length < 6 || r.length > 30 || !/^[A-Za-z0-9]+$/.test(r) || !/\d/.test(r)) return false;
+  var low = r.toLowerCase();
+  var accs = [bankAcc.cbe, bankAcc.tb, bankAcc.oth];
+  for (var i = 0; i < accs.length; i++) {
+    var cleanAcc = String(accs[i] || "").replace(/\s+/g, "").toLowerCase();
+    if (cleanAcc && (low === cleanAcc || (cleanAcc.length >= 6 && low === cleanAcc.slice(-8)))) return false;
+  }
+  return true;
+}
+
+function saveUsedRefToCloud(cleanRef) {
+  if (!cleanRef) return;
+  if (usedRefs.indexOf(cleanRef) === -1) {
+    usedRefs.unshift(cleanRef);
+    localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
+  }
+  if (isDbReady() && bizId && /^[a-z0-9]+$/i.test(cleanRef)) {
+    fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/used_refs/" + encodeURIComponent(cleanRef) + ".json", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: "true"
+    }).catch(function () {});
+  }
+}
+
+function syncUsedRefsFromCloud() {
+  if (!isDbReady() || !bizId) return;
+  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/used_refs.json")
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (!data || typeof data !== "object" || data.error) return;
+      var changed = false;
+      Object.keys(data).forEach(function (k) {
+        var c = normRef(k);
+        if (c && usedRefs.indexOf(c) === -1) { usedRefs.unshift(c); changed = true; }
+      });
+      if (changed) localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
+    }).catch(function () {});
 }
 
 function parseBankSms(text) {
   var t = String(text || ""), refs = [], m;
   var reFT = /\b(FT[A-Z0-9]{6,30})\b/gi;
   while ((m = reFT.exec(t))) refs.push(m[1]);
-  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=)\s*(?:is|:)?\s*([A-Z0-9]{8,30})/gi;
+  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
   while ((m = reTx.exec(t))) refs.push(m[1]);
   refs = refs.filter(isPlausibleRef).map(normRef);
   var amt = null;
-  var am = t.match(/\b(?:etb|birr|br)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr)\b/i);
-  if (am) amt = parseFloat(String(am[1] || am[2]).replace(/,/g, ""));
+  var am = t.match(/(?:credited\s+with|received|ተቀብለዋል|ገቢ\s+ሆኗል)[^0-9]{0,15}(?:etb|birr|br)?\.?\s*([\d,]+(?:\.\d+)?)/i) ||
+           t.match(/\b(?:etb|birr|br)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr|ብር)\b/i);
+  if (am) amt = parseFloat(String(am[1] || am[2] || am[3]).replace(/,/g, ""));
   return { refs: refs, amount: isNaN(amt) ? null : amt };
 }
 
-// ለአንድ ጠረጴዛ Ref የሚስማማ የታመነ SMS ይፈልጋል
 function matchSmsToOrder(smsTexts, cref, expected) {
   if (!isPlausibleRef(cref)) return { status: "none" };
   var sawRef = null;
@@ -1469,7 +1518,7 @@ function matchSmsToOrder(smsTexts, cref, expected) {
     var low = smsTexts[i].toLowerCase();
     var p = parseBankSms(smsTexts[i]);
     var tokens = low.split(/[^a-z0-9]+/);
-    var hit = p.refs.indexOf(cref) !== -1 || tokens.indexOf(cref) !== -1;   // ሙሉ ቃል ብቻ
+    var hit = p.refs.indexOf(cref) !== -1 || tokens.indexOf(cref) !== -1;
     if (!hit) continue;
     sawRef = p;
     if (expected > 0 && p.amount !== null && p.amount + 0.009 >= expected) return { status: "ok", sms: p };
@@ -1477,9 +1526,6 @@ function matchSmsToOrder(smsTexts, cref, expected) {
   return sawRef ? { status: "amount", sms: sawRef } : { status: "none" };
 }
 
-// የተለያዩ SMS Forwarder መተግበሪያዎች የተለያየ የ JSON ቅርጽ ይልካሉ:
-//  {text}  {body}  {message}  {payload:{message}}  {data:{text}}  ወይም ተራ ጽሑፍ።
-// ከታወቁት መስኮች ካልተገኘ ሙሉውን ነገር ወደ ጽሑፍ በመቀየር ይፈልጋል።
 function extractSmsText(v) {
   if (v === null || v === undefined) return "";
   if (typeof v !== "object") return String(v);
@@ -1511,12 +1557,12 @@ function autoCheckIncomingSmsFromCloud() {
       var changed = false, approved = [];
       pendingTables.forEach(function (tId) {
         var cref = normRef(payRefs[tId]);
-        if (usedRefs.indexOf(cref) !== -1) return;           // ቀድሞ ጥቅም ላይ ውሏል
+        if (usedRefs.indexOf(cref) !== -1) return;
         var exp = parseFloat(payAmts[tId]) || 0;
         var res = matchSmsToOrder(texts, cref, exp);
 
         if (res.status === "ok") {
-          usedRefs.unshift(cref);                             // አሁን ብቻ "ጥቅም ላይ ዋለ" ይደረጋል
+          saveUsedRefToCloud(cref);
           if (kitchenStatus[tId] === "pending_pay") kitchenStatus[tId] = "new";
           payNotes[tId] = "✅ Verified by Cashier";
           approved.push(tId); changed = true;
@@ -1527,7 +1573,6 @@ function autoCheckIncomingSmsFromCloud() {
       });
 
       if (changed) {
-        localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
         localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
         localStorage.setItem("hpay", JSON.stringify(payNotes));
       }
@@ -1542,4 +1587,5 @@ function autoCheckIncomingSmsFromCloud() {
     }).catch(function () {});
 }
 
+syncUsedRefsFromCloud();
 setInterval(autoCheckIncomingSmsFromCloud, 6000);

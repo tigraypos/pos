@@ -197,7 +197,7 @@ function QRious(opts) {
   if (ver >= 7) {
     var vBits = [0,0,0,0,0,0, 0x07C94, 0x085BC, 0x09A99, 0x0A4D3, 0x0BBF6, 0x0C762, 0x0D847, 0x0E60D][ver - 1];
     for (var i = 0; i < 18; i++) {
-      var bit = (vBits >> i) & 1;
+      var bit = (vBits >> (17 - i)) & 1;
       var r = Math.floor(i / 3), col = n - 11 + (i % 3);
       setMod(r, col, bit); setMod(col, r, bit);
     }

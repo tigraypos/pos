@@ -99,7 +99,7 @@ function parseBankSms(text) {
   var t = String(text || ""), refs = [], m;
   var reFT = /\b(FT[A-Z0-9]{6,30})\b/gi;
   while ((m = reFT.exec(t))) refs.push(m[1]);
-  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=)\s*(?:is|:)?\s*([A-Z0-9]{8,30})/gi;
+  var reTx = /(?:...|የግብይት\s*ቁጥር(?:ዎ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
   while ((m = reTx.exec(t))) refs.push(m[1]);
   refs = refs.filter(isPlausibleRef).map(function (x) { return x.toLowerCase(); });
   var amt = null;

@@ -489,7 +489,6 @@ function removeFromCart(idx) {
   var item = cart[idx];
   if (!item) return;
   cart.splice(idx, 1);
-  cart.splice(idx, 1);
   drShopGrid();
   drCart();
 }
@@ -539,12 +538,9 @@ function completeSale() {
     shopTopCounts[item.name] = (shopTopCounts[item.name] || 0) + item.qty;
     recHtml += '<div>' + escapeHtml(item.name) + ' x ' + item.qty + ' .. ' + lineTot + '</div>';
   }
-  // 👇 አዲስ የጨመሩት - እቃ ከመጋዘን መቀነስ
 for (var d = 0; d < cart.length; d++) {
   if (prods[cart[d].idx]) prods[cart[d].idx].qty -= cart[d].qty;
 }
-localStorage.setItem(storageKey, JSON.stringify(prods));
-// 👆 እስከዚህ
   var disc = parseFloat(document.getElementById('shopDiscIn')?.value) || 0;
   var rev = Math.max(0, sub - disc);
   prof = Math.max(0, prof - disc);
@@ -556,7 +552,13 @@ localStorage.setItem(storageKey, JSON.stringify(prods));
   var tm = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   
   if (mode === 'credit') {
-    credits.unshift({ name: cName, phone: cPhone, amount: rev, date: new Date().toLocaleDateString() + " " + tm });
+    credits.unshift({ 
+  name: cName, 
+  phone: cPhone, 
+  amount: rev, 
+  prof: prof, 
+  date: new Date().toLocaleDateString() + " " + tm 
+});
     localStorage.setItem('shop_credits_' + bizType, JSON.stringify(credits));
   } else {
     var saleObj = { rev: rev, prof: prof, mode: mode, tm: tm };
@@ -632,6 +634,10 @@ function addProduct() {
 
 function delProd(i) {
   if (i < 0 || i >= prods.length) return;
+  if (currentRole !== "owner") {
+    var askPin = prompt("🚨 Owner PIN:");
+    if (askPin !== String(pins.owner).trim()) { alert("❌ PIN!"); return; }
+  }
   if (!confirm("Delete?")) return;
   prods.splice(i, 1);
   localStorage.setItem(storageKey, JSON.stringify(prods));
@@ -661,7 +667,7 @@ function payCredit(i) {
   
   shopSales.push({
     rev: c.amount,
-    prof: c.amount * 0.2,
+    prof: (typeof c.prof === 'number') ? c.prof : (c.amount * 0.2),
     mode: 'credit-paid',
     tm: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   });
@@ -724,9 +730,12 @@ function shareShopReport() {
     "\n💰 Total Sales: " + rev.toFixed(1) + " ETB\n📈 Net Profit: " + prof.toFixed(1) + " ETB";
     window.open("https://t.me/share/url?url=" + encodeURIComponent(window.location.href) + "&text=" + encodeURIComponent(repTxt), "_blank", "noopener,noreferrer");
 }
-
 function closeShopDay() {
   if (shopSales.length === 0) { msg("⚠️ Empty!"); return; }
+  if (currentRole !== "owner") {
+    var askPin = prompt("🚨 Owner PIN:");
+    if (askPin !== String(pins.owner).trim()) { alert("❌ PIN!"); return; }
+  }
   if (!confirm("Close today's report?")) return;
   shopSales = [];
   localStorage.setItem('shop_sales_' + bizType, "[]");
