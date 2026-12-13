@@ -503,9 +503,9 @@ function opT(id) {
 
   var pBox = document.getElementById("payInfoBox");
   var smsBox = document.getElementById("smsVerifyBox");
-  var cashAlertBox = document.getElementById("cashAlertBox");
+    var cashAlertBox = document.getElementById("cashAlertBox");
   if (cashAlertBox) {
-    if (payNotes[id] && payNotes[id].indexOf("Cash") !== -1) {
+    if (payNotes[id] && payNotes[id].indexOf("Cash") !== -1 && payNotes[id].indexOf("Verified") === -1) {
       cashAlertBox.style.display = "block";
       cashAlertBox.innerHTML = "💵 ይህ ትዕዛዝ በካሽ ነው! ደንበኛው እስኪመጣ ይጠብቁ።";
     } else {
@@ -1305,12 +1305,16 @@ function fetchCloudOrders() {
         var orderTotal = itemsSub + orderTax + orderTip;   
         if (o.ownInjera) injeraAlerts[tbl] = true;
         if (o.orderCode) ordCodes[tbl] = o.orderCode;
-        if (o.payment) payNotes[tbl] = o.payment + fraudAlert;
+             if (o.payment) payNotes[tbl] = o.payment + fraudAlert;
         if (o.ref) { payRefs[tbl] = o.ref; payAmts[tbl] = orderTotal; }
-        if (!kitchenStatus[tbl]) {
-          var isCash = String(o.payment || "").indexOf("Cash") !== -1;
-          kitchenStatus[tbl] = (bizType === "hotel" && isCash) ? "new" : "pending_pay";
-        }
+        var isCash = String(o.payment || "").indexOf("Cash") !== -1;
+        if (isCash) {
+          if (!kitchenStatus[tbl] || kitchenStatus[tbl] === "pending_pay") {
+            kitchenStatus[tbl] = (bizType === "hotel") ? "new" : "pending_pay";
+          }
+        } else {
+          kitchenStatus[tbl] = "pending_pay";
+        }  
         if (o.tip && o.tip > 0) lockedTips[tbl] = (lockedTips[tbl] || 0) + parseFloat(o.tip);
 
         processedOrders[key] = true;
@@ -1493,17 +1497,45 @@ function syncUsedRefsFromCloud() {
       if (changed) localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
     }).catch(function () {});
 }
+function matchMaskedAccount(smsLower, accStr) {
+  var clean = String(accStr || "").replace(/\s+/g, "").toLowerCase();
+  if (clean.length < 4) return false;
+  if (smsLower.indexOf(clean) !== -1) return true;
+  var last4 = clean.slice(-4);
+  var maskedRegex = new RegExp("[*x#]{2,}\\s*" + last4 + "\\b");
+  return maskedRegex.test(smsLower);
+}
 
+function isDebitSms(smsLower) {
+  var debitWords = [
+    "debited", "debit", "transferred to", "sent to", "paid to", "withdrawn",
+    "ወጪ ሆኗል", "ተቀንሷል", "ልከዋል", "ከፍለዋል", "ተላልፏል",
+    "ወጻኢ ኮይኑ", "ወፃኢ ኮይኑ", "ተቐኒሱ", "ተቀኒሱ", "ልኢኽኩም", "ልኢኹም", 
+    "ከፊልኩም", "ተመሓላሊፉ", "ተመሃላሊፉ"
+  ];
+  for (var i = 0; i < debitWords.length; i++) {
+    if (smsLower.indexOf(debitWords[i]) !== -1) return true;
+  }
+  return false;
+}
 function parseBankSms(text) {
   var t = String(text || ""), refs = [], m;
-  var reFT = /\b(FT[A-Z0-9]{6,30})\b/gi;
-  while ((m = reFT.exec(t))) refs.push(m[1]);
-  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
+  // FT ወይም V2 (አዲሱ CBE Ref) ወይም ማንኛውም 10-25 ፊደል/ቁጥር የCBE ኮድ
+    var reCbe = /\b((?:FT|V[0-9])[A-Z0-9]{8,28})\b/gi;
+  while ((m = reCbe.exec(t))) refs.push(m[1]);
+  var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?|ቁ[ፅጽ]ሪ\s*ግብይት)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
   while ((m = reTx.exec(t))) refs.push(m[1]);
   refs = refs.filter(isPlausibleRef).map(normRef);
+
   var amt = null;
-  var am = t.match(/(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)/i);
-  if (am) amt = parseFloat(String(am[1] || am[2]).replace(/,/g, ""));
+  var creditAmtMatch = t.match(/(?:credited\s+with|received|ገቢ\s*(?:ሆኗል|ተደርጓል)?|ተቀብለዋል|ኣታዊ\s*ኮይኑ|ገቢ\s*ኮይኑ|ተቐቢልኩም|ተቀቢልኩም|ተወሲኹ)\s*(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)?\.?\s*([\d,]+(?:\.\d+)?)/i);
+  if (creditAmtMatch) {
+    amt = parseFloat(String(creditAmtMatch[1]).replace(/,/g, ""));
+  } else {
+    var cleanForAmt = t.replace(/(?:ተረፍ\s*ሒሳብ|ቀሪ\s*ሒሳብ|current\s*balance|available\s*balance)[^.\n]*/gi, "");
+    var am = cleanForAmt.match(/(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)/i);
+    if (am) amt = parseFloat(String(am[1] || am[2]).replace(/,/g, ""));
+  }
   return { refs: refs, amount: isNaN(amt) ? null : amt };
 }
 
@@ -1536,21 +1568,21 @@ function extractSmsText(v) {
   }
   try { return JSON.stringify(v); } catch (e) { return ""; }
 }
+
 function isSmsValidForTodayAndAcc(rawSms) {
   var sms = String(rawSms || "").toLowerCase();
+  if (isDebitSms(sms)) return false;
+
   var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || sms.indexOf("127") !== -1;
   var isCbe = sms.indexOf("cbe") !== -1 || sms.indexOf("https://cbe.com.et") !== -1;
 
   if (!isTelebirr) {
-    function matchAcc(accStr) {
-      var clean = String(accStr || "").replace(/\s+/g, "").toLowerCase();
-      return clean.length >= 4 && (sms.indexOf(clean) !== -1 || sms.indexOf(clean.slice(-4)) !== -1);
-    }
     var hasBankAcc = Boolean(bankAcc.cbe || bankAcc.oth);
-    if (hasBankAcc && !(matchAcc(bankAcc.cbe) || matchAcc(bankAcc.oth))) return false;
+    if (hasBankAcc && !(matchMaskedAccount(sms, bankAcc.cbe) || matchMaskedAccount(sms, bankAcc.oth))) {
+      return false;
+    }
   }
 
-  // CBE ቀን ስለማይጽፍ በአካውንት ቁጥሩ እና በልዩ Ref ኮዱ ብቻ ያልፋል
   if (isCbe) return true;
 
   var d = new Date();
@@ -1577,7 +1609,7 @@ function autoCheckIncomingSmsFromCloud() {
       var texts = Object.keys(smsMap).map(function (k) { return extractSmsText(smsMap[k]); }).filter(isSmsValidForTodayAndAcc);
 
       var changed = false, approved = [];
-      pendingTables.forEach(function (tId) {
+         pendingTables.forEach(function (tId) {
         var cref = normRef(payRefs[tId]);
         if (usedRefs.indexOf(cref) !== -1) return;
         var exp = parseFloat(payAmts[tId]) || 0;
@@ -1588,12 +1620,16 @@ function autoCheckIncomingSmsFromCloud() {
           if (kitchenStatus[tId] === "pending_pay") kitchenStatus[tId] = "new";
           payNotes[tId] = "✅ Verified by Cashier";
           approved.push(tId); changed = true;
-        } else if (res.status === "amount" && String(payNotes[tId]).indexOf("⚠️ SMS") === -1) {
-          payNotes[tId] = String(payNotes[tId] || "") + " ⚠️ SMS ተገኝቷል ግን ብሩ አይሟላም (" + res.sms.amount + " < " + exp + ")";
-          changed = true;
+        } else if (res.status === "amount") {
+          var baseNote1 = String(payNotes[tId] || "").split(" ⚠️")[0].split(" ❌")[0];
+          var newNote1 = baseNote1 + " ⚠️ SMS ተገኝቷል ግን ብሩ አይሟላም (" + res.sms.amount + " < " + exp + ")";
+          if (payNotes[tId] !== newNote1) { payNotes[tId] = newNote1; changed = true; }
+        } else if (res.status === "none") {
+          var baseNote2 = String(payNotes[tId] || "").split(" ⚠️")[0].split(" ❌")[0];
+          var newNote2 = baseNote2 + " ❌ የክፍያ SMS ገና አልተገኘም (Ref አልተመሳሰለም)";
+          if (payNotes[tId] !== newNote2) { payNotes[tId] = newNote2; changed = true; }
         }
-      });
-
+      });  
       if (changed) {
         localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus));
         localStorage.setItem("hpay", JSON.stringify(payNotes));
