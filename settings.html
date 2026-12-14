@@ -442,12 +442,18 @@ changeSetLang();
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}</script>
 <div id="cashierBox" style="max-width:520px;margin:20px auto;padding:14px;border-radius:12px;background:#1e293b;color:#e2e8f0;font-family:sans-serif;">
-  <h3 style="margin:0 0 6px;color:#38bdf8;">🧾 የካሸር መለያ (ለራስ-ሰር SMS ማረጋገጫ)</h3>
-  <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;">ይህ መለያ የ SMS ማረጋገጫን ብቻ ነው የሚፈቅደው፤ PIN እና ሽያጭ አይነካም። ባለቤቱ ገብቶ ሳለ ብቻ ይፍጠሩ።</p>
-  <input type="email" id="csEmail" placeholder="Cashier Email" style="width:100%;padding:10px;margin:4px 0;box-sizing:border-box;">
+  <h3 style="margin:0 0 6px;color:#38bdf8;">🧾 የሰራተኛ መለያ (ካሸር፣ አስተናጋጅ፣ ወጥ ሰሪ)</h3>
+  <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;">ሰራተኛው በ staff.html በዚህ መለያ ይገባል። ሰራተኛ ሲለቅ «ሁሉንም አስወግድ» ይጫኑ፤ ሌሎች ሰራተኞች እንደገና በአዲስ መለያ ይገባሉ። ባለቤቱ ገብቶ ሳለ ብቻ ይፍጠሩ።</p>
+  <input type="email" id="csEmail" placeholder="Staff Email (ለምሳሌ staff1@shop.com)" style="width:100%;padding:10px;margin:4px 0;box-sizing:border-box;">
   <input type="password" id="csPw" placeholder="Password (6+)" style="width:100%;padding:10px;margin:4px 0;box-sizing:border-box;">
-  <button type="button" onclick="makeCashier()" style="width:100%;padding:10px;margin-top:6px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-weight:bold;">➕ የካሸር መለያ ፍጠር</button>
-  <button type="button" onclick="removeCashiers()" style="width:100%;padding:10px;margin-top:6px;background:#b91c1c;color:#fff;border:0;border-radius:8px;font-weight:bold;">🗑️ ሁሉንም የካሸር መለያዎች አስወግድ</button>
+  <select id="csRole" style="width:100%;padding:10px;margin:4px 0;box-sizing:border-box;">
+    <option value="cashier">💼 ካሸር (ትዕዛዝ ማስገባት፣ ማጽደቅ፣ መሰረዝ)</option>
+    <option value="waiter">🍽️ አስተናጋጅ (ማየት ብቻ)</option>
+    <option value="kitchen">🍳 ወጥ ሰሪ («ደርሷል» ማለት ብቻ)</option>
+  </select>
+  <button type="button" onclick="makeCashier()" style="width:100%;padding:10px;margin-top:6px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-weight:bold;">➕ የሰራተኛ መለያ ፍጠር</button>
+  <button type="button" onclick="removeCashiers()" style="width:100%;padding:10px;margin-top:6px;background:#b91c1c;color:#fff;border:0;border-radius:8px;font-weight:bold;">🗑️ ሁሉንም የሰራተኛ መለያዎች አስወግድ</button>
+  <div id="csList"></div>
   <p id="csMsg" style="font-size:13px;margin:8px 0 0;"></p>
 </div>
 <script src="auth.js"></script>
@@ -458,15 +464,42 @@ function makeCashier() {
   var em = (document.getElementById("csEmail").value || "").trim(), pw = document.getElementById("csPw").value || "";
   if (!FBAuth.isOwner()) { csSay("❌ በባለቤት Email መግባት አለብዎት!", true); return; }
   if (!em || pw.length < 6) { csSay("❌ Email እና 6+ ፊደል Password ያስገቡ!", true); return; }
+  var role = document.getElementById("csRole").value;
   FBAuth.createUser(em, pw)
-    .then(function (u) { return FBAuth.db("PUT", "/stores/" + csBiz() + "/cashiers/" + u.uid, true); })
-    .then(function () { csSay("✅ የካሸር መለያ ተፈጥሯል። በካሸሩ ስልክ staff.html ላይ ይጠቀሙት።", false); })
+    .then(function (u) { return FBAuth.db("PUT", "/stores/" + csBiz() + "/cashiers/" + u.uid, { role: role, email: em }); })
+    .then(function () { csSay("✅ መለያ ተፈጥሯል። ሰራተኛው በ staff.html ይጠቀምበት።", false); csLoad(); })
     .catch(function (e) { csSay("❌ " + (e && e.message ? e.message : "ስህተት") + " (Email ቀድሞ ከተመዘገበ ሌላ ይጠቀሙ)", true); });
 }
+var CS_ROLES = { cashier: "💼 ካሸር", waiter: "🍽️ አስተናጋጅ", kitchen: "🍳 ወጥ ሰሪ" };
+function csLoad() {
+  var box = document.getElementById("csList");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!FBAuth.isOwner()) return;
+  FBAuth.db("GET", "/stores/" + csBiz() + "/cashiers").then(function (d) {
+    Object.keys(d || {}).forEach(function (uid) {
+      var v = d[uid], role = (v && v.role) || "cashier", email = (v && v.email) || (uid.slice(0, 8) + "…");
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:13px";
+      var sp = document.createElement("span"); sp.textContent = (CS_ROLES[role] || role) + " — " + email;
+      var b = document.createElement("button"); b.textContent = "🗑️";
+      b.style.cssText = "background:#b91c1c;color:#fff;border:0;border-radius:6px;padding:6px 10px";
+      b.onclick = function () { csRemove(uid); };
+      row.appendChild(sp); row.appendChild(b); box.appendChild(row);
+    });
+  }).catch(function () {});
+}
+function csRemove(uid) {
+  if (!confirm("ይህ መለያ ይወገድ?")) return;
+  FBAuth.db("DELETE", "/stores/" + csBiz() + "/cashiers/" + encodeURIComponent(uid))
+    .then(function () { csSay("✅ ተወግዷል።", false); csLoad(); })
+    .catch(function () { csSay("❌ አልተሳካም።", true); });
+}
+window.addEventListener("load", csLoad);
 function removeCashiers() {
   if (!FBAuth.isOwner()) { csSay("❌ በባለቤት Email መግባት አለብዎት!", true); return; }
   if (!confirm("ሁሉም የካሸር መለያዎች ከዚህ ድርጅት ይወገዳሉ። እርግጠኛ ነዎት?")) return;
-  FBAuth.db("DELETE", "/stores/" + csBiz() + "/cashiers").then(function () { csSay("✅ ተወግደዋል።", false); })
+  FBAuth.db("DELETE", "/stores/" + csBiz() + "/cashiers").then(function () { csSay("✅ ተወግደዋል።", false); csLoad(); })
     .catch(function () { csSay("❌ አልተሳካም።", true); });
 }
 </script>

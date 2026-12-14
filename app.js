@@ -435,6 +435,11 @@ function renderKitchen() {
         '<button type="button" class="bg" style="padding:8px;font-size:12px;" onclick="setKitchenStatus(' + tNum + ',\'ready\')">' + d.btnReady + '</button>' +
         '<button type="button" class="bb" style="padding:8px;font-size:12px;" onclick="printKitchenTicket(' + tNum + ')">' + d.btnTicket + '</button>' +
       '</div>';
+    if (currentRole === "kitchen") {
+      Array.prototype.slice.call(card.querySelectorAll("button")).forEach(function (b) {
+        if ((b.getAttribute("onclick") || "").indexOf("'ready'") === -1) b.remove();
+      });
+    }
     box.appendChild(card);
   });
 
@@ -443,6 +448,7 @@ function renderKitchen() {
   }
 }
 function setKitchenStatus(tNum, status) {
+  if (currentRole === "kitchen" ? status !== "ready" : !canEditOrders()) { denyRole(); return; }   // ወጥ ሰሪ «ደርሷል» ብቻ
   if (kitchenStatus[tNum] === "pending_pay") {
     alert("⛔ ክፍያው ገና አልተረጋገጠም! ካሸር ሳያጸድቅ ወደ ኩሽና አይገባም።");
     return;
@@ -456,6 +462,7 @@ function setKitchenStatus(tNum, status) {
 }
 
 function printKitchenTicket(tNum) {
+  if (!canEditOrders()) { denyRole(); return; }
   if (!tNum || !ord[tNum]) return;
   var tm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   var lines = ord[tNum].map(function (item) {
@@ -607,8 +614,12 @@ function rejectOrder(id) {
   drT(); renderQuickOrders(); renderWaiterAlerts(); renderKitchen();
 }
 
+function canEditOrders() { return currentRole === "owner" || currentRole === "cashier"; }
+function denyRole() { alert("❌ ይህን ማድረግ የሚችለው ካሸር ወይም ባለቤት ብቻ ነው!"); }
+
 function adI(i) {
-  if (!cId || !itm[i]) return;
+  if (!canEditOrders()) { denyRole(); return; }
+    if (!cId || !itm[i]) return;
   var qIn = document.getElementById("hotelQtyIn");
   var addQty = Math.max(1, parseInt(qIn ? qIn.value : 1, 10) || 1);
 
@@ -645,6 +656,7 @@ function adI(i) {
 }
 
 function chgOrdQty(idx, delta) {
+  if (!canEditOrders()) { denyRole(); return; }
   if (!cId || !ord[cId] || !ord[cId][idx]) return;
   var item = ord[cId][idx];
   var curQ = item.qty || 1;
@@ -672,6 +684,7 @@ function chgOrdQty(idx, delta) {
 }
 
 function rmI(idx) {
+  if (!canEditOrders()) { denyRole(); return; }
   if (!cId || !ord[cId] || !ord[cId][idx]) return;
   var removedItem = ord[cId][idx];
   var remQty = removedItem.qty || 1;
@@ -839,6 +852,7 @@ function fetchCloudSales() {
     }).catch(function () {});
 }
 function pay() {
+  if (!canEditOrders()) { denyRole(); return; }
   if (!cId) return;
   var a = ord[cId];
   if (!a || a.length === 0) { msg("⚠️ Empty!"); return; }
@@ -1002,6 +1016,7 @@ function openRoom(num) {
 }
 
 function bookRoom() {
+  if (!canEditOrders()) { denyRole(); return; }
   if (!curRm) return;
   var gName = (document.getElementById("gNameIn")?.value || "").trim();
   var gPhone = (document.getElementById("gPhoneIn")?.value || "").trim();
@@ -1036,6 +1051,7 @@ function bookRoom() {
 }
 
 function checkoutRoom() {
+  if (!canEditOrders()) { denyRole(); return; }
   if (!curRm || !roomsData[curRm]) return;
   var r = roomsData[curRm];
   var tot = r.price * r.nights;
@@ -1263,6 +1279,7 @@ function checkRemoteStatus() {
     }).catch(function () {});
 }
 function fetchCloudOrders() {
+  if (!canEditOrders()) return;   // ትዕዛዝ የሚያወርደው ካሸር/ባለቤት ብቻ
   if (!isDbReady() || isFetchingOrders) return;
   isFetchingOrders = true;
   fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/orders.json")
@@ -1370,6 +1387,11 @@ function loginWithPin() {
   }
 
   if (!role) { setText("pinErr", tx[lg].pinErr); return; }
+  var fixedRole = localStorage.getItem("sys_fixed_role");
+  if (fixedRole && typeof FBAuth !== "undefined" && FBAuth.isAuthed() && !FBAuth.isOwner() && role !== fixedRole) {
+    setText("pinErr", "❌ ይህ መሳሪያ ለ " + fixedRole + " ብቻ የተፈቀደ ነው!");
+    return;
+  }
   setText("pinErr", "");
   currentRole = role;
   sessionStorage.setItem("sys_role", role);

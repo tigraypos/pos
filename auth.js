@@ -99,3 +99,17 @@ var FBAuth = (function () {
   }
   return { signUp: signUp, signIn: signIn, reset: reset, info: info, isOwner: isOwner, isAuthed: isAuthed, signInCashier: signInCashier, createUser: createUser, logout: logout, token: token, db: db };
 })();
+// ማንኛውም የ Firebase (firebaseio.com) ጥሪ የገባ ሰራተኛ/ባለቤት ሲኖር በራስ-ሰር token ይጨምራል
+(function () {
+  var _f = window.fetch;
+  if (!_f || _f.__fbw) return;
+  var w = function (url, opts) {
+    var u = typeof url === "string" ? url : "";
+    if (u.indexOf(".firebaseio.com/") === -1 || u.indexOf("auth=") !== -1 || !FBAuth.isAuthed()) return _f(url, opts);
+    return FBAuth.token().then(function (t) {
+      return _f(u + (u.indexOf("?") === -1 ? "?" : "&") + "auth=" + encodeURIComponent(t), opts);
+    }, function () { return _f(url, opts); });
+  };
+  w.__fbw = true;
+  window.fetch = w;
+})();

@@ -23,9 +23,9 @@
   <p style="color:#cbd5e1;font-size:13px;">ከድርጅቱ ባለቤት ያገኙትን ባለ 5 አሃዝ <b>Staff Join ID (Device ID)</b> ያስገቡ፦</p>
 
   <input type="number" id="joinDevIdIn" inputmode="numeric" placeholder="ለምሳሌ: 54321" onkeyup="if(event.key==='Enter')joinStore()">
-  <p style="color:#cbd5e1;font-size:12px;margin:10px 0 4px;">ካሸር ከሆኑ (ራስ-ሰር SMS ማረጋገጫ) የካሸር መለያ ያስገቡ፦</p>
-  <input type="email" id="cashEmail" placeholder="Cashier Email">
-  <input type="password" id="cashPw" placeholder="Cashier Password">
+  <p style="color:#cbd5e1;font-size:12px;margin:10px 0 4px;">የሰራተኛ መለያ ያስገቡ (አስፈላጊ ነው)፦</p>
+  <input type="email" id="cashEmail" placeholder="የሰራተኛ መለያ Email (ባለቤቱ ይሰጥዎታል)">
+  <input type="password" id="cashPw" placeholder="የሰራተኛ መለያ Password">
   <button type="button" id="btnJoin" class="bg" onclick="joinStore()">🔗 ከድርጅቱ ጋር ተገናኝ (Connect)</button>
   <button type="button" class="by" onclick="window.location.href='index.html'">⬅️ ወደ ዋናው መግቢያ ተመለስ</button>
 
@@ -66,9 +66,28 @@ function joinStore() {
   btn.innerText = "⏳ በመፈለግ ላይ...";
   setMsg("");
 
+  var cEm = (document.getElementById("cashEmail").value || "").trim();
+  var cPw = document.getElementById("cashPw").value || "";
+  if (!cEm || !cPw) {
+    btn.disabled = false;
+    btn.innerText = "🔗 ከድርጅቱ ጋር ተገናኝ (Connect)";
+    setMsg("❌ የሰራተኛ መለያ Email እና Password ያስገቡ (ባለቤቱ ይሰጥዎታል)!", true);
+    return;
+  }
   var bizId = "biz_" + devId;
-  fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + ".json")
-    .then(function (r) { return r.json(); })
+  var base = DB_URL + "/stores/" + encodeURIComponent(bizId);
+  FBAuth.signInCashier(cEm, cPw).then(function () {
+    return Promise.all([
+      fetch(base + "/info.json").then(function (r) { return r.json(); }),
+      fetch(base + "/security.json").then(function (r) { return r.json(); }),
+      fetch(base + "/cashiers/" + FBAuth.info().uid + ".json").then(function (r) { return r.json(); })
+    ]);
+  }, function () { throw { authFail: true }; }).then(function (parts) {
+      var info0 = parts[0], sec0 = parts[1], me = parts[2];
+      if (!me || me.error) { FBAuth.logout(); throw { notReg: true }; }
+      localStorage.setItem("sys_fixed_role", (typeof me === "object" && me.role) ? me.role : "cashier");
+      return (info0 && !info0.error) ? { info: info0, security: (sec0 && !sec0.error) ? sec0 : {} } : null;
+    })
     .then(function (store) {
       btn.disabled = false;
       btn.innerText = "🔗 ከድርጅቱ ጋር ተገናኝ (Connect)";
@@ -113,23 +132,18 @@ function joinStore() {
       }
 
       var goPage = (info.type === "hotel" || info.type === "univ") ? "hotel.html" : "shop.html";
-      var cEm = (document.getElementById("cashEmail").value || "").trim();
-      var cPw = document.getElementById("cashPw").value || "";
       var go = function () {
         setMsg("✅ ተገናኝቷል! ወደ " + info.name + " በመግባት ላይ...", false);
         setTimeout(function () { window.location.href = goPage; }, 800);
       };
-      if (!cEm) { FBAuth.logout(); go(); return; }
-      FBAuth.signInCashier(cEm, cPw).then(go).catch(function () {
-        btn.disabled = false;
-        btn.innerText = "🔗 ከድርጅቱ ጋር ተገናኝ (Connect)";
-        setMsg("❌ የካሸር Email ወይም Password ትክክል አይደለም!", true);
-      });
+      go();
     })
-    .catch(function () {
+    .catch(function (e) {
       btn.disabled = false;
       btn.innerText = "🔗 ከድርጅቱ ጋር ተገናኝ (Connect)";
-      setMsg("❌ የኢንተርኔት ግንኙነት የለም! እባክዎ ዳታ ወይም Wi-Fi ያብሩ።", true);
+      if (e && e.notReg) setMsg("❌ ይህ መለያ በዚህ ድርጅት አልተመዘገበም!", true);
+      else if (e && e.authFail) setMsg("❌ የሰራተኛ መለያ Email ወይም Password ትክክል አይደለም!", true);
+      else setMsg("❌ የኢንተርኔት ግንኙነት የለም! እባክዎ ዳታ ወይም Wi-Fi ያብሩ።", true);
     });
 }
 </script>
