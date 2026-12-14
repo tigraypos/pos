@@ -922,15 +922,18 @@ function pay() {
   sh("cB");
 }
 
-function exportBackup() {
-  var backupData = {
-    roomsData: roomsData, ord: ord, payNotes: payNotes, payRefs: payRefs,
+function buildBackup() {
+  return {
+    roomsData: roomsData, ord: ord, payNotes: payNotes, payRefs: payRefs, payAmts: payAmts,
     ordCodes: ordCodes, lockedTips: lockedTips, injeraAlerts: injeraAlerts,
     kitchenStatus: kitchenStatus, auditLog: auditLog, sls: sls, hst: hst,
     itemCounts: itemCounts, itm: itm, processedOrders: processedOrders,
     usedRefs: usedRefs
   };
-  var dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData));
+}
+
+function exportBackup() {
+  var dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(buildBackup()));
   var dlAnchorElem = document.createElement('a');
   dlAnchorElem.setAttribute("href", dataStr);
   dlAnchorElem.setAttribute("download", "TigrayPOS_Backup_" + new Date().toISOString().slice(0,10) + ".json");
@@ -938,33 +941,73 @@ function exportBackup() {
   msg("✅ ዳታው በተሳካ ሁኔታ ወርዷል!");
 }
 
+function applyBackup(data) {
+  if (data.itm) { itm = data.itm; saveItems(); }
+  if (data.ord) { ord = data.ord; localStorage.setItem("ho", JSON.stringify(ord)); }
+  if (data.roomsData) { roomsData = data.roomsData; localStorage.setItem("hrooms", JSON.stringify(roomsData)); }
+  if (data.sls) { sls = data.sls; localStorage.setItem("hs", JSON.stringify(sls)); }
+  if (data.hst) { hst = data.hst; localStorage.setItem("hh", JSON.stringify(hst)); }
+  if (data.payNotes) { payNotes = data.payNotes; localStorage.setItem("hpay", JSON.stringify(payNotes)); }
+  if (data.payRefs) { payRefs = data.payRefs; localStorage.setItem("hrefs", JSON.stringify(payRefs)); }
+  if (data.payAmts) { payAmts = data.payAmts; localStorage.setItem("hpayamt", JSON.stringify(payAmts)); }
+  if (data.ordCodes) { ordCodes = data.ordCodes; localStorage.setItem("hcodes", JSON.stringify(ordCodes)); }
+  if (data.itemCounts) { itemCounts = data.itemCounts; localStorage.setItem("hcounts", JSON.stringify(itemCounts)); }
+  if (data.usedRefs) { usedRefs = data.usedRefs; localStorage.setItem("hused_refs", JSON.stringify(usedRefs)); }
+  if (data.kitchenStatus) { kitchenStatus = data.kitchenStatus; localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus)); }
+  if (data.lockedTips) { lockedTips = data.lockedTips; localStorage.setItem("htips", JSON.stringify(lockedTips)); }
+  if (data.injeraAlerts) { injeraAlerts = data.injeraAlerts; localStorage.setItem("hinjera", JSON.stringify(injeraAlerts)); }
+  if (data.auditLog) { auditLog = data.auditLog; localStorage.setItem("haudit", JSON.stringify(auditLog)); }
+  if (data.processedOrders) { processedOrders = data.processedOrders; localStorage.setItem("hproc", JSON.stringify(processedOrders)); }
+  alert("✅ ዳታው በተሳካ ሁኔታ ተመልሷል! አፑ አሁን ይዘመናል።");
+  location.reload();
+}
+
 function importBackup(event) {
   var file = event.target.files[0];
   if (!file) return;
   var reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      var data = JSON.parse(e.target.result);
-      if (data.itm) { itm = data.itm; saveItems(); }
-      if (data.ord) { ord = data.ord; localStorage.setItem("ho", JSON.stringify(ord)); }
-      if (data.roomsData) { roomsData = data.roomsData; localStorage.setItem("hrooms", JSON.stringify(roomsData)); }
-      if (data.sls) { sls = data.sls; localStorage.setItem("hs", JSON.stringify(sls)); }
-      if (data.hst) { hst = data.hst; localStorage.setItem("hh", JSON.stringify(hst)); }
-      if (data.payNotes) { payNotes = data.payNotes; localStorage.setItem("hpay", JSON.stringify(payNotes)); }
-      if (data.payRefs) { payRefs = data.payRefs; localStorage.setItem("hrefs", JSON.stringify(payRefs)); localStorage.setItem("hpayamt", JSON.stringify(payAmts)); }
-      if (data.ordCodes) { ordCodes = data.ordCodes; localStorage.setItem("hcodes", JSON.stringify(ordCodes)); }
-      if (data.itemCounts) { itemCounts = data.itemCounts; localStorage.setItem("hcounts", JSON.stringify(itemCounts)); }
-      if (data.usedRefs) { usedRefs = data.usedRefs; localStorage.setItem("hused_refs", JSON.stringify(usedRefs)); }
-      if (data.kitchenStatus) { kitchenStatus = data.kitchenStatus; localStorage.setItem("hkit_stat", JSON.stringify(kitchenStatus)); }
-      if (data.lockedTips) { lockedTips = data.lockedTips; localStorage.setItem("htips", JSON.stringify(lockedTips)); }
-      if (data.injeraAlerts) { injeraAlerts = data.injeraAlerts; localStorage.setItem("hinjera", JSON.stringify(injeraAlerts)); }
-      if (data.auditLog) { auditLog = data.auditLog; localStorage.setItem("haudit", JSON.stringify(auditLog)); }
-      if (data.processedOrders) { processedOrders = data.processedOrders; localStorage.setItem("hproc", JSON.stringify(processedOrders)); }
-      alert("✅ ዳታው በተሳካ ሁኔታ ተመልሷል! አፑ አሁን ይዘመናል።");
-      location.reload();
-    } catch(err) { alert("❌ የተሳሳተ የባክአፕ ፋይል ነው!"); }
+  reader.onload = function (e) {
+    try { applyBackup(JSON.parse(e.target.result)); }
+    catch (err) { alert("❌ የተሳሳተ የባክአፕ ፋይል ነው!"); }
   };
   reader.readAsText(file);
+}
+
+// ☁️ ራስ-ሰር ምትኬ ወደ Firebase (ባለቤቱ በ Email በገባበት መሳሪያ ብቻ፤ የመጨረሻ 7 ቀን ይቀመጣል)
+function cloudBackup(force) {
+  if (!isDbReady() || !bizId || typeof FBAuth === "undefined" || !FBAuth.isOwner()) return Promise.resolve(false);
+  var last = Number(localStorage.getItem("last_cloud_backup_ts") || 0);
+  if (!force && Date.now() - last < 6 * 3600 * 1000) return Promise.resolve(false);
+  var json = JSON.stringify(buildBackup());
+  if (json.length > 4500000) return Promise.resolve(false);
+  var day = localDayKey();
+  var biz = encodeURIComponent(bizId);
+  var base = DB_URL + "/stores/" + biz + "/backups";
+  return FBAuth.db("PUT", "/stores/" + biz + "/backups/" + day, { ts: { ".sv": "timestamp" }, json: json })
+    .then(function () {
+      localStorage.setItem("last_cloud_backup_ts", String(Date.now()));
+      return fetch(base + ".json?shallow=true").then(function (r) { return r.json(); }).then(function (keys) {
+        var days = Object.keys(keys || {}).sort();
+        days.slice(0, Math.max(0, days.length - 7)).forEach(function (d) {
+          fetch(base + "/" + encodeURIComponent(d) + ".json", { method: "DELETE" }).catch(function () {});
+        });
+        return true;
+      });
+    }).catch(function () { return false; });
+}
+
+function restoreFromCloud() {
+  if (typeof FBAuth === "undefined" || !FBAuth.isOwner()) { alert("❌ በባለቤት Email መግባት አለብዎት!"); return; }
+  var base = DB_URL + "/stores/" + encodeURIComponent(bizId) + "/backups";
+  fetch(base + ".json?shallow=true").then(function (r) { return r.json(); }).then(function (keys) {
+    var days = Object.keys(keys || {}).filter(function (k) { return k !== "error"; }).sort();
+    if (!days.length) { alert("ℹ️ በ cloud ውስጥ ምትኬ አልተገኘም።"); return; }
+    var day = days[days.length - 1];
+    if (!confirm("ከ " + day + " ምትኬ ይመለስ? አሁን በዚህ ስልክ ያለው ዳታ ይተካል።")) return;
+    return fetch(base + "/" + encodeURIComponent(day) + "/json.json").then(function (r) { return r.json(); }).then(function (str) {
+      applyBackup(JSON.parse(str));
+    });
+  }).catch(function () { alert("❌ ከ cloud መመለስ አልተቻለም።"); });
 }
 
 function drRooms() {
@@ -1679,3 +1722,5 @@ function autoCheckIncomingSmsFromCloud() {
 
 syncUsedRefsFromCloud();
 setInterval(autoCheckIncomingSmsFromCloud, 6000);
+setTimeout(function () { cloudBackup(false); }, 30000);
+setInterval(function () { cloudBackup(false); }, 30 * 60 * 1000);

@@ -259,6 +259,8 @@
 <ul id="hList" style="max-height:160px;overflow-y:auto;padding-left:18px;font-size:13px;color:#475569;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;padding-top:6px;padding-bottom:6px;"></ul>
   <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
     <button type="button" class="bb" style="padding:9px;" onclick="exportBackup()">📥 ዳታ አውርድ (Backup)</button>
+    <button type="button" class="bb" style="padding:9px;" onclick="cloudBackup(true).then(function(ok){alert(ok?'✅ ምትኬ ወደ cloud ተልኳል':'❌ አልተሳካም (በባለቤት Email እንደገቡ ያረጋግጡ)');})">☁️ አሁን ወደ cloud አስቀምጥ</button>
+    <button type="button" class="bb" style="padding:9px;" onclick="restoreFromCloud()">☁️ ከ cloud መልስ</button>
     <label class="bp" style="padding:9px;text-align:center;border-radius:8px;cursor:pointer;font-size:13px;font-weight:bold;color:#fff;">
       📤 ዳታ መልስ (Restore)
       <input type="file" accept=".json" onchange="importBackup(event)" style="display:none;">
