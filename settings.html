@@ -146,11 +146,12 @@ var pins = safeParse('sys_pins', { owner: "1111", cashier: "2222", waiter: "3333
 var wCfg = safeParse('sys_waiter_cfg', { mode: "all" });
 var waitersList = safeParse('sys_waiters_list', []);
 var currentRole = sessionStorage.getItem('sys_role') || "";
+
 if (currentRole !== "owner") {
   document.addEventListener("DOMContentLoaded", function () {
     var ov = document.createElement("div");
     ov.style.cssText = "position:fixed;inset:0;background:#0f172a;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
-    ov.innerHTML = '<div style="background:#fff;border-radius:14px;padding:20px;width:100%;max-width:340px;text-align:center">' +
+    ov.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:14px;padding:20px;width:100%;max-width:340px;text-align:center">' +
       '<div style="font-weight:bold;margin-bottom:10px">🔒 የባለቤት (Owner) PIN ያስገቡ</div>' +
       '<input id="gatePin" type="password" inputmode="numeric" autocomplete="off" style="width:100%;padding:12px;font-size:20px;text-align:center;box-sizing:border-box">' +
       '<button id="gateOk" style="width:100%;margin-top:10px;padding:12px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-weight:bold">OK</button>' +
@@ -467,6 +468,41 @@ function removeCashiers() {
   if (!confirm("ሁሉም የካሸር መለያዎች ከዚህ ድርጅት ይወገዳሉ። እርግጠኛ ነዎት?")) return;
   FBAuth.db("DELETE", "/stores/" + csBiz() + "/cashiers").then(function () { csSay("✅ ተወግደዋል።", false); })
     .catch(function () { csSay("❌ አልተሳካም።", true); });
+}
+</script>
+<div id="smsKeyBox" style="max-width:520px;margin:20px auto;padding:14px;border-radius:12px;background:#1e293b;color:#e2e8f0;font-family:sans-serif;">
+  <h3 style="margin:0 0 6px;color:#38bdf8;">🔑 የ SMS Forwarder ሚስጥር (የድርጅትዎ ብቻ)</h3>
+  <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;">ይህ ሚስጥር ለዚህ ድርጅት ብቻ የሚሰራ ነው። ለማንም አያካፍሉ። ካዘመኑት በ MacroDroid Body ውስጥም መቀየር አለብዎት።</p>
+  <button type="button" onclick="smsKeyShow()" style="width:100%;padding:10px;background:#0284c7;color:#fff;border:0;border-radius:8px;font-weight:bold;">👁️ አሳይ</button>
+  <button type="button" onclick="smsKeyNew()" style="width:100%;padding:10px;margin-top:6px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-weight:bold;">🔄 አዲስ ሚስጥር ፍጠር</button>
+  <p style="font-size:12px;color:#94a3b8;margin:10px 0 4px;">ለ MacroDroid Body (ሙሉውን ኮፒ ያድርጉ)፦</p>
+  <textarea id="smsKeyBody" readonly rows="4" onclick="this.select()" style="width:100%;box-sizing:border-box;padding:8px;font-size:12px;"></textarea>
+  <p id="smsKeyMsg" style="font-size:13px;margin:8px 0 0;"></p>
+</div>
+<script>
+function skSay(t, bad) { var e = document.getElementById("smsKeyMsg"); e.style.color = bad ? "#f87171" : "#4ade80"; e.innerText = t; }
+function skBiz() { return encodeURIComponent(localStorage.getItem("sys_biz_id") || ""); }
+function skFill(k) { document.getElementById("smsKeyBody").value = '{"text":"{lv=clean_sms}","secret":"' + k + '","ts":{".sv":"timestamp"}}'; }
+function skMake() {
+  var cs = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", a = new Uint8Array(32), k = "";
+  crypto.getRandomValues(a);
+  for (var i = 0; i < a.length; i++) k += cs[a[i] % cs.length];
+  return k;
+}
+function smsKeyShow() {
+  if (!FBAuth.isOwner()) { skSay("❌ በባለቤት Email መግባት አለብዎት!", true); return; }
+  FBAuth.db("GET", "/stores/" + skBiz() + "/smsKey").then(function (k) {
+    if (!k) { skSay("ሚስጥር ገና አልተፈጠረም። «አዲስ ሚስጥር ፍጠር» ይጫኑ።", true); return; }
+    skFill(k); skSay("✅ ከታች ያለውን በ MacroDroid Body ውስጥ ይለጥፉ።", false);
+  }).catch(function () { skSay("❌ ማንበብ አልተቻለም።", true); });
+}
+function smsKeyNew() {
+  if (!FBAuth.isOwner()) { skSay("❌ በባለቤት Email መግባት አለብዎት!", true); return; }
+  if (!confirm("አዲስ ሚስጥር ሲፈጠር የድሮው ይቆማል፤ MacroDroid ን ማዘመን አለብዎት። ይቀጥሉ?")) return;
+  var k = skMake();
+  FBAuth.db("PUT", "/stores/" + skBiz() + "/smsKey", k).then(function () {
+    skFill(k); skSay("✅ ተፈጥሯል። ከታች ያለውን በ MacroDroid Body ውስጥ ይለጥፉ።", false);
+  }).catch(function () { skSay("❌ አልተሳካም (በባለቤት Email እንደገቡ ያረጋግጡ)።", false); });
 }
 </script>
 </body>

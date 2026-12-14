@@ -763,8 +763,8 @@ function verifyPastedSms() {
   }
 
   // 1. የባለቤቱ የባንክ ወይም የቴሌብር አካውንት መኖሩን መፈተሽ (ሌላ ሆቴል እንዳይሆን)
-        var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || /\b127\b/.test(sms);
-      var hasAccConfigured = Boolean(bankAcc.cbe || bankAcc.oth);
+    var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || /\b127\b/.test(sms);
+  var hasAccConfigured = Boolean(bankAcc.cbe || bankAcc.oth);
   var isOurAccount = isTelebirr || matchAcc(bankAcc.cbe) || matchAcc(bankAcc.oth);
   // 2. የዛሬ ቀን መኖሩን መፈተሽ (የሌላ ጊዜ/የድሮ SMS እንዳይሆን)
   var d = new Date();
@@ -1459,7 +1459,12 @@ if (initTaxSel) initTaxSel.value = String(ri);
 // =====================================================================
 // 🤖 AUTO SMS VERIFICATION (ትግርኛ፣ አማርኛ እና እንግሊዝኛ ሙሉ በሙሉ የሚያነብ)
 // =====================================================================
-function normRef(r) { return String(r || "").trim().toLowerCase(); }
+// CBE አዲስ ደረሰኝ ሊንክ (v2-XXXXXXXXXXXXYYYYYYYY): የመጀመሪያዎቹ 12 ፊደል የግብይቱ ቁጥር ናቸው፤ የመጨረሻዎቹ 8 ለላኪና ለተቀባይ ይለያያሉ።
+function normRef(r) {
+  var x = String(r || "").trim().toLowerCase();
+  var m = x.match(/^v2-?([a-z0-9]{20})$/);
+  return m ? "v2" + m[1].slice(0, 12) : x;
+}
 
 function isPlausibleRef(r) {
   r = String(r || "").trim();
@@ -1479,13 +1484,13 @@ function saveUsedRefToCloud(cleanRef) {
     usedRefs.unshift(cleanRef);
     localStorage.setItem("hused_refs", JSON.stringify(usedRefs));
   }
-  if (typeof FBAuth !== "undefined" && FBAuth.isOwner() && bizId && /^[a-z0-9]+$/i.test(cleanRef)) {
+  if (typeof FBAuth !== "undefined" && FBAuth.isAuthed() && bizId && /^[a-z0-9]+$/i.test(cleanRef)) {
     FBAuth.db("PUT", "/stores/" + encodeURIComponent(bizId) + "/used_refs/" + encodeURIComponent(cleanRef), true).catch(function () {});
   }
 }
 
 function syncUsedRefsFromCloud() {
-  if (typeof FBAuth === "undefined" || !FBAuth.isOwner() || !bizId) return;
+  if (typeof FBAuth === "undefined" || !FBAuth.isAuthed() || !bizId) return;
   FBAuth.db("GET", "/stores/" + encodeURIComponent(bizId) + "/used_refs")
     .then(function (data) {
       if (!data || typeof data !== "object") return;
@@ -1523,6 +1528,8 @@ function parseBankSms(text) {
   // FT ወይም V2 (አዲሱ CBE Ref) ወይም ማንኛውም 10-25 ፊደል/ቁጥር የCBE ኮድ
     var reCbe = /\b((?:FT|V[0-9])[A-Z0-9]{8,28})\b/gi;
   while ((m = reCbe.exec(t))) refs.push(m[1]);
+  var reLink = /\/v2-?([A-Za-z0-9]{20})(?![A-Za-z0-9])/gi;   // mbreciept.cbe.com.et/v2-xxxxxxxxxxxxxxxxxxxx
+  while ((m = reLink.exec(t))) refs.push("v2" + m[1]);
   var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?|ቁ[ፅጽ]ሪ\s*ግብይት)\s*(?:is|:|፡)?\s*([A-Z0-9]{6,30})/gi;
   while ((m = reTx.exec(t))) refs.push(m[1]);
   refs = refs.filter(isPlausibleRef).map(normRef);
@@ -1573,7 +1580,7 @@ function isSmsValidForTodayAndAcc(rawSms) {
   var sms = String(rawSms || "").toLowerCase();
   if (isDebitSms(sms)) return false;
 
-    var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || /\b127\b/.test(sms);
+  var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || /\b127\b/.test(sms);
   var isCbe = sms.indexOf("cbe") !== -1 || sms.indexOf("https://cbe.com.et") !== -1;
 
   if (!isTelebirr) {
@@ -1595,7 +1602,7 @@ function isSmsValidForTodayAndAcc(rawSms) {
 }
 
 function autoCheckIncomingSmsFromCloud() {
-  if (typeof FBAuth === "undefined" || !FBAuth.isOwner() || !bizId) return;
+  if (typeof FBAuth === "undefined" || !FBAuth.isAuthed() || !bizId) return;
   var pendingTables = Object.keys(payRefs).filter(function (tId) {
     return isPlausibleRef(payRefs[tId]) && payNotes[tId] !== "✅ Verified by Cashier";
   });
@@ -1606,12 +1613,13 @@ function autoCheckIncomingSmsFromCloud() {
   }).then(function (r) { return r.json(); })
     .then(function (smsMap) {
       if (!smsMap || typeof smsMap !== "object" || smsMap.error) return;
-    var texts = Object.keys(smsMap).map(function (k) {
-  var v = smsMap[k];
-  var ts = (v && typeof v === "object") ? Number(v.ts) : 0;
-  if (ts && Date.now() - ts > 6 * 3600 * 1000) return "";
-  return extractSmsText(v);
-}).filter(Boolean).filter(isSmsValidForTodayAndAcc); 
+      var texts = Object.keys(smsMap).map(function (k) {
+        var v = smsMap[k];
+        var ts = (v && typeof v === "object") ? Number(v.ts) : 0;
+        if (ts && Date.now() - ts > 6 * 3600 * 1000) return "";   // ከ6 ሰዓት በላይ የቆየ SMS
+        return extractSmsText(v);
+      }).filter(Boolean).filter(isSmsValidForTodayAndAcc);
+
       var changed = false, approved = [];
          pendingTables.forEach(function (tId) {
         var cref = normRef(payRefs[tId]);
