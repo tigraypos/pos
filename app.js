@@ -676,7 +676,9 @@ function chgOrdQty(idx, delta) {
   if (delta < 0) {
     var tm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     auditLog.unshift(new Date().toLocaleDateString() + " " + tm + " | " + tx[lg].tw + " " + cId + " | ➖ " + (item[lg] || item.am) + " x" + (-delta));
-    localStorage.setItem("haudit", JSON.stringify(auditLog));
+    if (auditLog.length > 300) auditLog.length = 300;
+    if (auditLog.length > 300) auditLog.length = 300;
+  localStorage.setItem("haudit", JSON.stringify(auditLog));
   }
   item.qty = curQ + delta;
   localStorage.setItem("ho", JSON.stringify(ord));
@@ -1153,20 +1155,38 @@ function drR() {
   var al = document.getElementById("auditList");
   if (al) {
     al.innerHTML = "";
-    for (var k = 0; k < auditLog.length; k++) { var li2 = document.createElement("li"); li2.innerText = auditLog[k]; al.appendChild(li2); }
+    var aLim = window.__auditAll ? auditLog.length : 10;
+    for (var k = 0; k < Math.min(aLim, auditLog.length); k++) { var li2 = document.createElement("li"); li2.innerText = auditLog[k]; al.appendChild(li2); }
+    limitToggle(al, "__auditAll", auditLog.length, 10);
   }
   var hl = document.getElementById("hList"), gt = 0;
   if (hl) {
     hl.innerHTML = "";
+    var hLim = window.__histAll ? hst.length : 14;
     for (var j = 0; j < hst.length; j++) {
       gt += hst[j].rv;
+      if (j >= hLim) continue;
       var li3 = document.createElement("li");
       var tipInfo = hst[j].tp ? " | Tip: " + hst[j].tp.toFixed(1) : "";
       li3.innerText = hst[j].dt + " (" + hst[j].cnt + "): " + hst[j].rv.toFixed(1) + " ETB" + tipInfo;
       hl.appendChild(li3);
     }
+    limitToggle(hl, "__histAll", hst.length, 14);
   }
   setText("gTot", gt.toFixed(1) + " ETB");
+}
+
+// ረጅም ዝርዝር ሲኖር የመጨረሻዎቹን ብቻ አሳይቶ «ሁሉንም አሳይ / አሳጥር» ቁልፍ ይጨምራል
+function limitToggle(ul, flag, total, limit) {
+  var id = ul.id + "Toggle", old = document.getElementById(id);
+  if (old) old.remove();
+  if (total <= limit) return;
+  var b = document.createElement("button");
+  b.type = "button"; b.id = id;
+  b.style.cssText = "width:100%;padding:8px;margin:6px 0;border:0;border-radius:8px;background:#e2e8f0;font-weight:bold;";
+  b.innerText = window[flag] ? "▲ አሳጥር" : "▼ ሁሉንም አሳይ (" + total + ")";
+  b.onclick = function () { window[flag] = !window[flag]; drR(); };
+  ul.parentNode.insertBefore(b, ul.nextSibling);
 }
 
 function shareDailyReport() {
