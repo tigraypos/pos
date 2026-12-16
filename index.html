@@ -102,7 +102,7 @@
     </div>
     <div>
       <label id="lblCashPin">የካሸር (Cashier) PIN:</label>
-      <input type="number" id="cashierPinIn" value="2222">
+      <input type="number" id="cashierPinIn" placeholder="ባዶ ከተተወ በራስ-ሰር ይፈጠራል">
     </div>
   </div>
 
@@ -683,14 +683,25 @@ function saveSetup() {
   var n = document.getElementById('bizNameIn').value.trim();
   var t = document.getElementById('bizTypeIn').value;
   var p = document.getElementById('ownerPinIn').value.trim();
-  var cp = document.getElementById('cashierPinIn').value.trim() || "2222";
+  var cp = document.getElementById('cashierPinIn').value.trim();
   var cbe = document.getElementById('bizCbeIn').value.trim();
   var tb = document.getElementById('bizTbIn').value.trim();
 
   if (!n || !p || p.length < 4) { alert(langT.setupErr); return; }
+  var weakPins = ["0000","1111","2222","3333","4444","5555","6666","7777","8888","9999","1234","4321","1212","1122"];
+  if (weakPins.indexOf(p) !== -1) { alert("⚠️ የባለቤት PIN በጣም ቀላል ነው። ሌላ ይምረጡ (ለምሳሌ ያልተደጋገሙ 4+ አሃዞች)።"); return; }
+  if (cp && (cp.length < 4 || weakPins.indexOf(cp) !== -1 || cp === p)) { alert("⚠️ የካሸር PIN ቢያንስ 4 አሃዝ፣ ቀላል ያልሆነ እና ከባለቤት PIN የተለየ መሆን አለበት።"); return; }
+  var usedPins = [p];
+  function rndPin() {
+    var v;
+    do { var a = new Uint32Array(1); crypto.getRandomValues(a); v = String(1000 + (a[0] % 9000)); }
+    while (usedPins.indexOf(v) !== -1 || weakPins.indexOf(v) !== -1);
+    usedPins.push(v); return v;
+  }
+  if (!cp) cp = rndPin(); else usedPins.push(cp);
 
   var bizId = localStorage.getItem('sys_biz_id') || ("biz_" + devId);
-  var pinObj = { owner: p, cashier: cp, waiter: "3333", kitchen: "4444" };
+  var pinObj = { owner: p, cashier: cp, waiter: rndPin(), kitchen: rndPin() };
   var bankObj = { cbe: cbe, tb: tb, oth: "" };
 
   localStorage.setItem('sys_biz_id', bizId);

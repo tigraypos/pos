@@ -142,7 +142,8 @@ var bizType = localStorage.getItem('sys_biz_type') || "hotel";
 var devId = parseInt(localStorage.getItem('sys_dev_id') || bizId.replace("biz_", ""), 10) || 0;
 var expTime = parseInt(localStorage.getItem('sys_exp_time') || "0", 10);
 var banks = safeParse('sys_banks', { cbe: "", tb: "", oth: "" });
-var pins = safeParse('sys_pins', { owner: "1111", cashier: "2222", waiter: "3333", kitchen: "4444" });
+var pins = safeParse('sys_pins', { owner: "__locked__", cashier: "__locked__", waiter: "__locked__", kitchen: "__locked__" });
+function keepOrRnd4(cur) { if (cur && cur !== "__locked__") return String(cur); var a = new Uint32Array(1); crypto.getRandomValues(a); return String(1000 + (a[0] % 9000)); }
 var wCfg = safeParse('sys_waiter_cfg', { mode: "all" });
 var waitersList = safeParse('sys_waiters_list', []);
 var currentRole = sessionStorage.getItem('sys_role') || "";
@@ -300,10 +301,10 @@ document.getElementById('setCbe').value = banks.cbe || "";
 document.getElementById('setTb').value = banks.tb || "";
 document.getElementById('setOth').value = banks.oth || "";
 
-document.getElementById('setOwnerPin').value = pins.owner || "1111";
-document.getElementById('setCashierPin').value = pins.cashier || "2222";
-document.getElementById('setWaiterPin').value = pins.waiter || "3333";
-document.getElementById('setKitchenPin').value = pins.kitchen || "4444";
+document.getElementById('setOwnerPin').value = pins.owner || "";
+document.getElementById('setCashierPin').value = pins.cashier || "";
+document.getElementById('setWaiterPin').value = pins.waiter || "";
+document.getElementById('setKitchenPin').value = pins.kitchen || "";
 document.getElementById('setWaiterMode').value = wCfg.mode || "all";
 
 if (bizType !== 'hotel' && bizType !== 'univ') {
@@ -365,7 +366,7 @@ function applyNewLicenseKey() {
       alert(t.keyOk.replace("{d}", days));
     }
 
-    if (!isDbReady()) { applyLocal(); return; }
+    if (!isDbReady()) { alert("❌ ፈቃድ ለማደስ ኢንተርኔት ያስፈልጋል።"); return; }
     // ክላውድ መጀመሪያ ይዘምናል፤ ያለዚያ checkRemoteStatus የድሮውን ቀን መልሶ ያስገባል
     fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/security.json", {
       method: "PATCH",
@@ -391,8 +392,8 @@ function saveAllSettings() {
 
   var op = document.getElementById('setOwnerPin').value.trim();
   var cp = document.getElementById('setCashierPin').value.trim();
-  var wp = document.getElementById('setWaiterPin').value.trim() || "3333";
-  var kp = document.getElementById('setKitchenPin').value.trim() || "4444";
+  var wp = document.getElementById('setWaiterPin').value.trim() || keepOrRnd4(pins.waiter);
+  var kp = document.getElementById('setKitchenPin').value.trim() || keepOrRnd4(pins.kitchen);
   var taxIdx = document.getElementById('setTaxIdx').value;
 
   if (!n) { alert("እባክዎ የድርጅቱን ስም ያስገቡ!"); return; }
