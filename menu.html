@@ -82,7 +82,7 @@
 
   <button type="button" id="sendOrdBtn" class="bg" style="width:100%;padding:12px;font-size:15px;" onclick="sendCustOrder()">✅ ትዕዛዝ ላክ (Send Order)</button>
   
-  <div style="text-align:center;margin-top:15px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
+  <div style="text-align:center;margin-top:15px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b> • <a href="#" onclick="openCallBox(); return false;" style="color:#0284c7;text-decoration:none;font-weight:bold;padding:6px 4px;display:inline-block;">📞 093 663 8641</a></div>
 </div>
 <script>
 function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];});}
@@ -351,6 +351,8 @@ function refreshCartBar(tot) {
   document.getElementById('cartBarBtn').textContent = tx.view + ' ↓';
   bar.style.display = billVisible ? 'none' : 'flex';
 }
+function openCallBox() { var b = document.getElementById('callBox'); if (b) b.style.display = 'flex'; }
+function closeCallBox() { var b = document.getElementById('callBox'); if (b) b.style.display = 'none'; }
 function jumpToBill() {
   var b = document.querySelector('.bill');
   if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -630,6 +632,16 @@ function showOrderSuccess(newCode, paySummary) {
 loadMenuFromCloud();
 handleAuthState({ uid: 'guest' });
 </script>
+<div id="callBox" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:100;background:rgba(15,23,42,.7);align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:14px;padding:18px;width:100%;max-width:320px;text-align:center;">
+    <div style="font-size:15px;font-weight:bold;color:#0f172a;">📞 Robel</div>
+    <div style="font-size:18px;font-weight:bold;margin:8px 0 14px;color:#0284c7;">093 663 8641</div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" onclick="closeCallBox()" style="flex:1;padding:12px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9;color:#0f172a;font-weight:bold;font-size:14px;">✖ አይ / Cancel</button>
+      <a href="tel:+251936638641" onclick="closeCallBox()" style="flex:1;padding:12px;border-radius:8px;background:#16a34a;color:#fff;font-weight:bold;font-size:14px;text-decoration:none;">📞 ደውል / Call</a>
+    </div>
+  </div>
+</div>
 <div id="cartBar"><span id="cartBarTxt"></span><button type="button" id="cartBarBtn" onclick="jumpToBill()"></button></div>
 </body>
 </html>

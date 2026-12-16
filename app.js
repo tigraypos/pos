@@ -1341,6 +1341,8 @@ function checkRemoteStatus() {
       else if (sec.expTime) localStorage.setItem("sys_exp_time", String(sec.expTime));
     }).catch(function () {});
 }
+function sanitizeTxt(s, n) { return String(s == null ? "" : s).replace(/[<>&"'`\\]/g, "").slice(0, n || 80); }
+
 function fetchCloudOrders() {
   if (!canEditOrders()) return;   // ትዕዛዝ የሚያወርደው ካሸር/ባለቤት ብቻ
   if (!isDbReady() || isFetchingOrders) return;
@@ -1356,29 +1358,29 @@ function fetchCloudOrders() {
         var o = orders[key];
         if (!o || !Array.isArray(o.items)) return;
 
-        var tbl = parseInt(o.table, 10) || 1;
+        var tbl = Math.min(Math.max(parseInt(o.table, 10) || 1, 1), 999);
         if (!ord[tbl]) ord[tbl] = [];
 
         var fraudAlert = "";
         var cRef = normRef(o.ref);
         if (cRef) {
           var pendingDup = Object.keys(payRefs).some(function (t) { return String(t) !== String(tbl) && normRef(payRefs[t]) === cRef; });
-          if (usedRefs.indexOf(cRef) !== -1 || pendingDup) fraudAlert = " 🚨 [Duplicate Ref: " + o.ref + "]";
+          if (usedRefs.indexOf(cRef) !== -1 || pendingDup) fraudAlert = " 🚨 [Duplicate Ref: " + sanitizeTxt(o.ref, 40) + "]";
         }
             var unknownItem = false;
         var itemsSub = 0;
         var orderTip = parseFloat(o.tip) > 0 ? parseFloat(o.tip) : 0;
 
-        o.items.forEach(function (item) {
+        o.items.slice(0, 60).forEach(function (item) {
           var matched = itm.find(function (m) { return m.id === item.id; });
           if (!matched) unknownItem = true;
-          var itemName = item.am || item.en || item.ti;
+          var itemName = sanitizeTxt(item.am || item.en || item.ti, 80);
           var autoCat = (matched && matched.cat) || (isDrinkName(itemName) ? "drink" : "food");
           var srvPrice = matched ? (parseFloat(matched.p) || 0) : (parseFloat(item.p) || 0);
           var itemQty = Math.max(1, parseInt(item.qty, 10) || 1);
           ord[tbl].push({
-            id: item.id || ("qr_" + Date.now()), ti: item.ti || item.am, am: item.am || item.en, en: item.en || item.am,
-            p: srvPrice, qty: itemQty, cat: autoCat, ordCode: o.orderCode || ""
+            id: matched ? matched.id : (sanitizeTxt(item.id, 40) || ("qr_" + Date.now())), ti: sanitizeTxt(item.ti || item.am, 80), am: sanitizeTxt(item.am || item.en, 80), en: sanitizeTxt(item.en || item.am, 80),
+            p: srvPrice, qty: Math.min(itemQty, 99), cat: autoCat, ordCode: sanitizeTxt(o.orderCode, 20)
           });
           itemsSub += srvPrice * itemQty;
         });
@@ -1387,9 +1389,9 @@ function fetchCloudOrders() {
         var orderTax = itemsSub * (rt[ri] / 100);
         var orderTotal = itemsSub + orderTax + orderTip;   
         if (o.ownInjera) injeraAlerts[tbl] = true;
-        if (o.orderCode) ordCodes[tbl] = o.orderCode;
-             if (o.payment) payNotes[tbl] = o.payment + fraudAlert;
-        if (o.ref) { payRefs[tbl] = o.ref; payAmts[tbl] = orderTotal; }
+        if (o.orderCode) ordCodes[tbl] = sanitizeTxt(o.orderCode, 20);
+             if (o.payment) payNotes[tbl] = sanitizeTxt(o.payment, 300) + fraudAlert;
+        if (o.ref) { payRefs[tbl] = sanitizeTxt(o.ref, 64); payAmts[tbl] = orderTotal; }
         var isCash = String(o.payment || "").indexOf("Cash") !== -1;
         if (isCash) {
           if (!kitchenStatus[tbl] || kitchenStatus[tbl] === "pending_pay") {
