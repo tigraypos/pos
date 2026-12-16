@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Digital Menu & Order</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    #cMenuGrid.mg { grid-template-columns: 1fr 1fr; gap: 8px; }
+    #cMenuGrid .mb { position: relative; min-height: 62px; padding: 10px 8px; font-size: 14px; word-break: break-word; }
+    #cMenuGrid .mb.sel { border-color: #16a34a; background: #f0fdf4; }
+    .selbadge { position: absolute; top: -8px; right: -6px; background: #16a34a; color: #fff; border-radius: 12px; min-width: 26px; height: 24px; padding: 0 7px; font-size: 12px; font-weight: bold; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+    body { padding-bottom: 84px !important; }
+    #cartBar { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; justify-content: space-between; align-items: center; gap: 10px; background: #0f172a; color: #fff; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -2px 10px rgba(0,0,0,.25); }
+    #cartBarTxt { font-weight: bold; font-size: 15px; }
+    #cartBar button { background: #16a34a; color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-weight: bold; font-size: 14px; }
+  </style>
 </head>
 <body style="background:#f1f5f9;margin:0;padding:10px;">
 
@@ -299,6 +309,53 @@ function updateMenuLanguage() {
   }
 }
 
+var cBarT = { am: { view: 'ዝርዝር ይመልከቱ', n: 'ዕቃ' }, ti: { view: 'ዝርዝር ርኣዩ', n: 'ኣቕሑ' }, en: { view: 'View order', n: 'items' } };
+var billVisible = false, billObs = null, lastCartTot = 0;
+function refreshBadges() {
+  var g = document.getElementById('cMenuGrid');
+  if (!g) return;
+  for (var k = 0; k < g.children.length; k++) {
+    var el = g.children[k];
+    var idx = parseInt(el.getAttribute('data-idx'), 10);
+    if (isNaN(idx) || !itm[idx]) continue;
+    var itemId = itm[idx].id || ("m_idx_" + idx);
+    var q = 0;
+    for (var c = 0; c < cCart.length; c++) { if (cCart[c].id === itemId) q += (cCart[c].qty || 1); }
+    var old = el.querySelector('.selbadge');
+    if (old) old.parentNode.removeChild(old);
+    if (q > 0) {
+      el.classList.add('sel');
+      var sp = document.createElement('span');
+      sp.className = 'selbadge'; sp.textContent = '✓ ' + q;
+      el.appendChild(sp);
+    } else { el.classList.remove('sel'); }
+  }
+}
+function refreshCartBar(tot) {
+  if (typeof tot === 'number') lastCartTot = tot;
+  var bar = document.getElementById('cartBar');
+  if (!bar) return;
+  if (!billObs && window.IntersectionObserver) {
+    var billEl = document.querySelector('.bill');
+    if (billEl) {
+      billObs = new IntersectionObserver(function (es) { billVisible = es[0].isIntersecting; refreshCartBar(); });
+      billObs.observe(billEl);
+    }
+  }
+  var n = 0;
+  for (var i = 0; i < cCart.length; i++) n += (cCart[i].qty || 1);
+  if (n <= 0) { bar.style.display = 'none'; return; }
+  var lgEl = document.getElementById('cLg');
+  var tx = cBarT[lgEl ? lgEl.value : 'am'] || cBarT.am;
+  document.getElementById('cartBarTxt').textContent = '🛒 ' + n + ' ' + tx.n + ' • ' + lastCartTot + ' ETB';
+  document.getElementById('cartBarBtn').textContent = tx.view + ' ↓';
+  bar.style.display = billVisible ? 'none' : 'flex';
+}
+function jumpToBill() {
+  var b = document.querySelector('.bill');
+  if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function renderCustMenu() {
   updateMenuLanguage();
   var cLgEl = document.getElementById('cLg');
@@ -326,6 +383,7 @@ function renderCustMenu() {
       b.innerHTML = '<b>' + label + '</b><br>' + price + ' ETB';
       b.onclick = (function (index) { return function () { addCustItem(index); }; })(i);
     }
+    b.setAttribute('data-idx', i);
     g.appendChild(b);
   }
   updateCustCart();
@@ -401,6 +459,8 @@ function updateCustCart() {
     var rawTip = parseFloat(tipEl ? tipEl.value : 0);
     tipVal = (!isNaN(rawTip) && rawTip > 0) ? rawTip : 0;
   }
+  refreshBadges();
+  refreshCartBar(tot);
   setText('cTotal', (tot + tipVal));
 }
 
@@ -570,5 +630,6 @@ function showOrderSuccess(newCode, paySummary) {
 loadMenuFromCloud();
 handleAuthState({ uid: 'guest' });
 </script>
+<div id="cartBar"><span id="cartBarTxt"></span><button type="button" id="cartBarBtn" onclick="jumpToBill()"></button></div>
 </body>
 </html>
