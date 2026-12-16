@@ -75,6 +75,7 @@
   <div style="text-align:center;margin-top:15px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b></div>
 </div>
 <script>
+function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];});}
 var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
 
 function safeParse(key, fallback) {
@@ -309,6 +310,7 @@ function renderCustMenu() {
   
   for (var i = 0; i < itm.length; i++) {
     var label = itm[i][cLg] || itm[i].name || itm[i].am || itm[i].en || "Item";
+    label = escapeHtml(label);
     var price = parseFloat(itm[i].p || itm[i].price || 0);
     if (isNaN(price)) price = 0;
     var outOfStock = (itm[i].stk !== null && itm[i].stk !== undefined && itm[i].stk <= 0);
@@ -384,6 +386,7 @@ function updateCustCart() {
     var lineTot = p * q;
     tot += lineTot;
     var label = cCart[i][cLg] || cCart[i].am || cCart[i].en || cCart[i].ti || "Item";
+    label = escapeHtml(label);
     var li = document.createElement('li');
     li.style.margin = '6px 0';
     li.innerHTML = '<b>' + label + '</b> x ' + q + ' = <b>' + lineTot + '</b> ' +
@@ -545,7 +548,7 @@ function showOrderSuccess(newCode, paySummary) {
   setText('lblSuccess', t.success);
   setText('dispOrdCode', newCode);
   
-  var payMsg = paySummary;
+  var payMsg = escapeHtml(paySummary);
   if (bizType === 'univ' && paySummary.indexOf('Cash') !== -1) {
     var cashMsg = lang === 'ti' ? "💵 ብካሽ ስለተመረጸ በጃኹም ናብ ካሸር ኪዱ ክፈሉ!" : 
                   (lang === 'en' ? "💵 Since you selected Cash, please proceed to the cashier to pay!" : 

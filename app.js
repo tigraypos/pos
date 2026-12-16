@@ -1365,11 +1365,13 @@ function fetchCloudOrders() {
           var pendingDup = Object.keys(payRefs).some(function (t) { return String(t) !== String(tbl) && normRef(payRefs[t]) === cRef; });
           if (usedRefs.indexOf(cRef) !== -1 || pendingDup) fraudAlert = " 🚨 [Duplicate Ref: " + o.ref + "]";
         }
-            var itemsSub = 0;
+            var unknownItem = false;
+        var itemsSub = 0;
         var orderTip = parseFloat(o.tip) > 0 ? parseFloat(o.tip) : 0;
 
         o.items.forEach(function (item) {
           var matched = itm.find(function (m) { return m.id === item.id; });
+          if (!matched) unknownItem = true;
           var itemName = item.am || item.en || item.ti;
           var autoCat = (matched && matched.cat) || (isDrinkName(itemName) ? "drink" : "food");
           var srvPrice = matched ? (parseFloat(matched.p) || 0) : (parseFloat(item.p) || 0);
@@ -1380,6 +1382,7 @@ function fetchCloudOrders() {
           });
           itemsSub += srvPrice * itemQty;
         });
+        if (unknownItem) fraudAlert += " ⚠ [ያልታወቀ እቃ — ዋጋ ያረጋግጡ]";
 
         var orderTax = itemsSub * (rt[ri] / 100);
         var orderTotal = itemsSub + orderTax + orderTip;   
