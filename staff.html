@@ -36,17 +36,17 @@
 <script src="auth.js"></script>
 <script>
 // ⚠️ የራስህን ትክክለኛ የ Firebase URL እዚህ አስገባ፦
-
 var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
 
 function isDbReady() {
   return DB_URL.indexOf("YOUR-PROJECT") === -1 && DB_URL.startsWith("https://");
 }
 
+// ✅ FIX: setMsg default isErr = true (ስህተት ነው ብሎ ማሳየት)
 function setMsg(txt, isErr) {
   var el = document.getElementById("joinMsg");
   if (!el) return;
-  el.style.color = isErr ? "#f87171" : "#4ade80";
+  el.style.color = (isErr !== false) ? "#f87171" : "#4ade80";
   el.innerText = txt;
 }
 

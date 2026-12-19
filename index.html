@@ -168,7 +168,7 @@ var i18n = {
     claimBtn: "🔗 አገናኝ",
     errClaim: "❌ Device ID ወይም PIN የተሳሳተ ነው!",
     errTaken: "⚠️ ይህ ድርጅት በሌላ መለያ ተገናኝቷል። ባለሙያውን ያነጋግሩ።",
-        waitTxt: "⏳ ገና አልተፈቀደም። ክፍያ ከፈጸሙ ለባለሙያው ያሳውቁ።",
+    waitTxt: "⏳ ገና አልተፈቀደም። ክፍያ ከፈጸሙ ለባለሙያው ያሳውቁ።",
     susTxt: "⛔ ይህ ድርጅት ታግዷል። ባለሙያውን ያነጋግሩ።",
     logoutBtn: "🚪 ከመለያ ውጣ",
     logoutConf: "ከመለያ ይውጡ? (በዚህ ስልክ ላይ ያለ ዳታ አይሰረዝም)",
@@ -328,7 +328,7 @@ var i18n = {
     bankSecTitle: "💳 Your Business Bank Accounts (For Customer Payments):",
     lblCbe: "🏦 CBE Account Number:",
     lblTb: "📱 Telebirr Phone Number:",
-        saveSetupBtn: "✅ Save & Start Working",
+    saveSetupBtn: "✅ Save & Start Working",
     setupErr: "Please enter the Business Name and a 4-digit Owner PIN!",
     setupOk: "✅ Congratulations!\n\n🏢 Business: {n}\n🔑 Owner PIN: {p}\n💳 Payment accounts updated to yours!"
   }
@@ -450,6 +450,7 @@ loadSellerAccount();
 
 var linkMode = location.search.indexOf("account=1") !== -1;
 var pollTimer = null;
+var pollErrors = 0;
 
 function T() { return i18n[curLg] || i18n['am']; }
 function enc(s) { return encodeURIComponent(s); }
@@ -558,10 +559,21 @@ function showLock(reason) {
   if (acc) acc.innerText = a && a.email ? ("👤 " + a.email) : "";
   setMsg('lockErr', reason === "suspended" ? t.susTxt : "", false);
   stopPoll();
-  pollTimer = setInterval(function () { checkLicense(false); }, 8000);
+  pollErrors = 0;
+  pollTimer = setInterval(function () { checkLicense(false, function(err) {
+    if (err) {
+      pollErrors++;
+      if (pollErrors >= 3) {
+        stopPoll();
+        setMsg('lockErr', '📴 ኢንተርኔት የለም — እባክዎ ዳታ ያብሩ።', false);
+      }
+    } else {
+      pollErrors = 0;
+    }
+  }); }, 8000);
 }
 
-function checkLicense(manual) {
+function checkLicense(manual, onError) {
   var b = localStorage.getItem('sys_biz_id');
   if (!b) return;
   FBAuth.db("GET", "/stores/" + enc(b) + "/security").then(function (sec) {
@@ -569,9 +581,11 @@ function checkLicense(manual) {
     if (r === "ok") { proceed(); }
     else if (r === "suspended") { setMsg('lockErr', T().susTxt, false); }
     else if (manual) { setMsg('lockErr', T().waitTxt, false); }
+    if (onError) onError(null);
   }).catch(function (e) {
     if (e && e.code === "AUTH_EXPIRED") { stopPoll(); FBAuth.logout(); showAuthForm(errText(e)); return; }
     if (manual) setMsg('lockErr', errText(e), false);
+    if (onError) onError(e);
   });
 }
 
@@ -592,13 +606,14 @@ function afterAuth() {
   }).catch(failAuth);
 }
 
+// ✅ FIX 2: restoreBiz — Cloud ባዶ ከሆነ የአካባቢ ዳታ አይጠፋም
 function restoreBiz(bizId) {
   return FBAuth.db("GET", "/stores/" + enc(bizId)).then(function (store) {
     store = store || {};
-    var had = localStorage.getItem('sys_biz_id') === bizId && !!localStorage.getItem('sys_biz_name');
     setLocalIds(bizId);
     var info = store.info || {}, sec = store.security || {};
-    if (!had) {
+    var hasCloudData = (info.name || info.type || (info.items && info.items.length > 0) || sec.pins);
+    if (hasCloudData) {
       if (info.name) {
         localStorage.setItem('sys_biz_name', info.name);
         localStorage.setItem('sys_biz_type', info.type || "hotel");
@@ -640,11 +655,17 @@ function linkBiz(bizId) {
   });
 }
 
+// ✅ FIX 1: pickFreeId — 401/403/404 ካመጣ ቦታው ባዶ ነው ብለን እንቀጥል
 function pickFreeId(cand, tries) {
   if (tries >= 8) { var e = new Error("NO_ID"); e.code = "NO_ID"; return Promise.reject(e); }
   return FBAuth.db("GET", "/stores/biz_" + cand + "/security").then(function (sec) {
     if (!sec) return cand;
     return pickFreeId(Math.floor(10000 + Math.random() * 90000), tries + 1);
+  }).catch(function (err) {
+    if (err && (err.code === "HTTP_401" || err.code === "HTTP_403" || err.code === "HTTP_404")) {
+      return cand; // ቦታው ባዶ ነው ብለን እንቀጥል
+    }
+    throw err;
   });
 }
 
@@ -694,8 +715,13 @@ function saveSetup() {
   var usedPins = [p];
   function rndPin() {
     var v;
-    do { var a = new Uint32Array(1); crypto.getRandomValues(a); v = String(1000 + (a[0] % 9000)); }
-    while (usedPins.indexOf(v) !== -1 || weakPins.indexOf(v) !== -1);
+    if (window.crypto && window.crypto.getRandomValues) {
+      do { var a = new Uint32Array(1); crypto.getRandomValues(a); v = String(1000 + (a[0] % 9000)); }
+      while (usedPins.indexOf(v) !== -1 || weakPins.indexOf(v) !== -1);
+    } else {
+      do { v = String(1000 + Math.floor(Math.random() * 9000)); }
+      while (usedPins.indexOf(v) !== -1 || weakPins.indexOf(v) !== -1);
+    }
     usedPins.push(v); return v;
   }
   if (!cp) cp = rndPin(); else usedPins.push(cp);

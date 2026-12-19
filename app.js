@@ -47,6 +47,7 @@ function isDbReady() {
   return typeof DB_URL === "string" && DB_URL.indexOf("YOUR-PROJECT") === -1 && DB_URL.startsWith("https://");
 }
 
+// ✅ ማስተካከያ 4: localDayKey() ተጨምሯል
 function localDayKey() {
   var d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -99,7 +100,7 @@ var bizName = localStorage.getItem("sys_biz_name") || "Tigray POS";
 var bizType = localStorage.getItem("sys_biz_type") || "hotel";
 var bizId = localStorage.getItem("sys_biz_id") || "biz_000000";
 var bankAcc = safeParse("sys_banks", { cbe: "", tb: "", oth: "" });
-var pins = safeParse("sys_pins", { owner: "1111", cashier: "2222", waiter: "3333", kitchen: "4444" });
+var pins = safeParse("sys_pins", { owner: "__locked__", cashier: "__locked__", waiter: "__locked__", kitchen: "__locked__" });
 var wCfg = safeParse("sys_waiter_cfg", { mode: "all" });
 var currentRole = sessionStorage.getItem("sys_role") || "";
 var waitersList = safeParse("sys_waiters_list", []);
@@ -194,6 +195,7 @@ var tx = {
     qtyLbl: "🔢 Qty:", kitTktBtn: "🖨️ Print Kitchen Ticket"
   }
 };
+
 function playOrderBeep(type) {
   try {
     var ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -215,6 +217,20 @@ function playOrderBeep(type) {
       osc.start(); osc.stop(ctx.currentTime + 0.4);
     }
   } catch (e) {}
+}
+
+// ✅ ማስተካከያ 1: itm ከsaveItems በፊት ተዛውሯል
+var defaultItems = [
+  { id: "itm_1", ti: "ጥብሲ", am: "ጥብስ", en: "Tibs", p: 450, stk: null, cat: "food" },
+  { id: "itm_2", ti: "ሽሮ", am: "ሽሮ", en: "Shiro", p: 150, stk: null, cat: "food" },
+  { id: "itm_3", ti: "ቢራ", am: "ቢራ", en: "Beer", p: 80, stk: 24, cat: "drink" },
+  { id: "itm_4", ti: "ማይ", am: "ውሃ", en: "Water", p: 30, stk: 12, cat: "drink" },
+  { id: "itm_5", ti: "ቡን", am: "ቡና", en: "Coffee", p: 25, stk: null, cat: "drink" }
+];
+var itm = safeParse("hm", null);
+if (!Array.isArray(itm) || itm.length === 0) {
+  itm = defaultItems;
+  localStorage.setItem("hm", JSON.stringify(itm));
 }
 
 function saveItems() {
@@ -245,18 +261,6 @@ function sh(id) {
   if (id === "mB") drM();
   if (id === "rB") { fetchCloudSales(); drR(); }
   if (id === "qB") drQ();
-}
-
-var defaultItems = [
-  { id: "itm_1", ti: "ጥብሲ", am: "ጥብስ", en: "Tibs", p: 450, stk: null, cat: "food" },
-  { id: "itm_2", ti: "ሽሮ", am: "ሽሮ", en: "Shiro", p: 150, stk: null, cat: "food" },
-  { id: "itm_3", ti: "ቢራ", am: "ቢራ", en: "Beer", p: 80, stk: 24, cat: "drink" },
-  { id: "itm_4", ti: "ማይ", am: "ውሃ", en: "Water", p: 30, stk: 12, cat: "drink" },
-  { id: "itm_5", ti: "ቡን", am: "ቡና", en: "Coffee", p: 25, stk: null, cat: "drink" }
-];
-var itm = safeParse("hm", null);
-if (!Array.isArray(itm) || itm.length === 0) {
-  itm = defaultItems; saveItems();
 }
 
 function isMyTable(tblNum) {
@@ -655,6 +659,7 @@ function adI(i) {
   clc();
 }
 
+// ✅ ማስተካከያ 2: auditLog ተደጋጋሚ መስመር ተወግዷል
 function chgOrdQty(idx, delta) {
   if (!canEditOrders()) { denyRole(); return; }
   if (!cId || !ord[cId] || !ord[cId][idx]) return;
@@ -677,8 +682,7 @@ function chgOrdQty(idx, delta) {
     var tm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     auditLog.unshift(new Date().toLocaleDateString() + " " + tm + " | " + tx[lg].tw + " " + cId + " | ➖ " + (item[lg] || item.am) + " x" + (-delta));
     if (auditLog.length > 300) auditLog.length = 300;
-    if (auditLog.length > 300) auditLog.length = 300;
-  localStorage.setItem("haudit", JSON.stringify(auditLog));
+    localStorage.setItem("haudit", JSON.stringify(auditLog));
   }
   item.qty = curQ + delta;
   localStorage.setItem("ho", JSON.stringify(ord));
@@ -757,6 +761,7 @@ function calcChange() {
   setText("changeOut", (paid > 0 && chg >= 0) ? (chg.toFixed(1) + " ETB") : "0 ETB");
 }
 
+// ✅ ማስተካከያ 3: verifyPastedSms() ዓ.ም. ቀን ድጋፍ ተጨምሯል
 function verifyPastedSms() {
   if (!cId) return;
   var rawSms = (document.getElementById("smsPasteIn")?.value || "").trim();
@@ -769,7 +774,6 @@ function verifyPastedSms() {
   var tot = parseFloat(document.getElementById("tV")?.innerText) || 0;
   var amtStr = String(Math.floor(tot));
 
-  // የአካውንት ቁጥር ሙሉውን ወይም የመጨረሻ 4 ቁጥሮችን SMS ውስጥ የሚፈልግ ረዳት
   function matchAcc(accStr) {
     var clean = String(accStr || "").replace(/\s+/g, "").toLowerCase();
     if (clean.length < 4) return false;
@@ -777,26 +781,28 @@ function verifyPastedSms() {
     return sms.indexOf(clean) !== -1 || sms.indexOf(last4) !== -1;
   }
 
-  // 1. የባለቤቱ የባንክ ወይም የቴሌብር አካውንት መኖሩን መፈተሽ (ሌላ ሆቴል እንዳይሆን)
-    var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || /\b127\b/.test(sms);
+  var isTelebirr = sms.indexOf("telebirr") !== -1 || sms.indexOf("ቴሌብር") !== -1 || /\b127\b/.test(sms);
   var hasAccConfigured = Boolean(bankAcc.cbe || bankAcc.oth);
   var isOurAccount = isTelebirr || matchAcc(bankAcc.cbe) || matchAcc(bankAcc.oth);
-  // 2. የዛሬ ቀን መኖሩን መፈተሽ (የሌላ ጊዜ/የድሮ SMS እንዳይሆን)
+  
   var d = new Date();
   var day = String(d.getDate()).padStart(2, "0");
   var month = String(d.getMonth() + 1).padStart(2, "0");
   var year = String(d.getFullYear());
+  var dayNoPad = String(d.getDate());
+  var monthNoPad = String(d.getMonth() + 1);
   var isToday = (sms.indexOf(day + "/" + month + "/" + year) !== -1) ||
                 (sms.indexOf(year + "-" + month + "-" + day) !== -1) ||
-                (sms.indexOf(day + "-" + month + "-" + year) !== -1);
+                (sms.indexOf(day + "-" + month + "-" + year) !== -1) ||
+                (sms.indexOf(dayNoPad + "/" + monthNoPad + "/" + year) !== -1) ||
+                (sms.indexOf(year + "-" + monthNoPad + "-" + dayNoPad) !== -1) ||
+                (sms.indexOf(dayNoPad + "-" + monthNoPad + "-" + year) !== -1);
 
-  // 3. Ref ቁጥር እና የብር መጠን መፈተሽ
   var parsedSms = (typeof parseBankSms === "function") ? parseBankSms(rawSms) : { refs: [], amount: null };
   var need = parseFloat(payAmts[cId]) || tot;
   var hasRef = !!ref && (parsedSms.refs.indexOf(ref) !== -1 || sms.split(/[^a-z0-9]+/).indexOf(ref) !== -1);
   var hasAmt = parsedSms.amount !== null && parsedSms.amount + 0.009 >= need;
 
-  // 4. ከዚህ በፊት ጥቅም ላይ መዋሉን መፈተሽ
   var isDuplicate = ref && usedRefs.indexOf(ref) !== -1;
 
   if (isDuplicate) {
@@ -1442,7 +1448,7 @@ function loginWithPin() {
 
   if (val === String(pins.owner)) { role = "owner"; }
   else if (val === String(pins.cashier)) { role = "cashier"; }
-  else if (val === String(pins.kitchen || "4444")) { role = "kitchen"; }
+    else if (val === String(pins.kitchen)) { role = "kitchen"; }
   else {
     var foundW = waitersList.find(function (w) { return String(w.pin) === val; });
     if (foundW) {

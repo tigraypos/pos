@@ -1,4 +1,4 @@
-var CACHE_NAME = 'tigray-pos-v4';
+var CACHE_NAME = 'tigray-pos-v1';
 var ASSETS = [
   './index.html',
   './hotel.html',
@@ -21,7 +21,9 @@ self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
       return Promise.all(ASSETS.map(function (a) {
-        return cache.add(a).catch(function () {});
+        return cache.add(a).catch(function (err) {
+          console.warn('[SW] Cache failed:', a, err);
+        });
       }));
     })
   );
@@ -45,7 +47,8 @@ self.addEventListener('fetch', function (e) {
   
   if (e.request.method !== 'GET' || e.request.url.indexOf('http') !== 0) return;
 
-  // ሁሉም ፋይሎች (HTML, JS, CSS): Network first — ማስተካከያዎች ወዲያው ይደርሳሉ፤ ኢንተርኔት ከሌለ ከ cache ይነበባል
+  // ✅ FIX: Network first — ማስተካከያዎች ወዲያው ይደርሳሉ፤ ኢንተርኔት ከሌለ ከ cache ይነበባል
+  // ✅ FIX: query strings ማካተት — ተለያዩ ደንበኞች ተለያዩ ምናሌዎች ያያሉ
   e.respondWith(
     fetch(e.request).then(function (res) {
       if (res && res.status === 200 && res.type === 'basic') {
@@ -54,7 +57,13 @@ self.addEventListener('fetch', function (e) {
       }
       return res;
     }).catch(function () {
-      return caches.match(e.request, { ignoreSearch: true });
+      // ✅ FIX: ትክክለኛ URL ብቻ ፈልግ (query strings አካትቶ)
+      return caches.match(e.request).then(function (cached) {
+        if (cached) return cached;
+        // ✅ FIX: Fallback — ያለ query (ለ static assets ብቻ)
+        var url = e.request.url.split(/[?#]/)[0];
+        return caches.match(url);
+      });
     })
   );
 });

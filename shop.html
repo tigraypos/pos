@@ -185,6 +185,11 @@ function safeParse(key, fallback) {
 function escapeHtml(str) {
     return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+function localDayKey() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
 function printHtml(title, bodyHtml) {
   var old = document.getElementById("printFrame");
   if (old) old.parentNode.removeChild(old);
@@ -222,7 +227,7 @@ var bizName = localStorage.getItem('sys_biz_name') || "Tigray POS";
 var bizType = localStorage.getItem('sys_biz_type') || "shop";
 var bizId = localStorage.getItem('sys_biz_id') || "biz_000000";
 var bankAcc = safeParse('sys_banks', { cbe: "", tb: "", oth: "" });
-var pins = safeParse('sys_pins', { owner: "1111", cashier: "2222", waiter: "3333" });
+var pins = safeParse('sys_pins', { owner: "__locked__", cashier: "__locked__", waiter: "__locked__" });
 var currentRole = sessionStorage.getItem('sys_role') || "";
 var lg = localStorage.getItem('sys_lang') || 'am';
 
@@ -312,6 +317,14 @@ if (prods.length === 0) {
   }
   localStorage.setItem(storageKey, JSON.stringify(prods));
 }
+
+(function () {
+  var need = false;
+  for (var pi = 0; pi < prods.length; pi++) {
+    if (!prods[pi].id) { prods[pi].id = "p_" + Date.now() + "_" + pi + "_" + Math.floor(Math.random() * 10000); need = true; }
+  }
+  if (need) localStorage.setItem(storageKey, JSON.stringify(prods));
+})();
 
 if (!isPharm) {
   var expEl = document.getElementById('pExp');
@@ -445,6 +458,13 @@ function drShopGrid() {
 function addToCart(idx) {
   var qty = parseInt(document.getElementById('shopQtyIn')?.value) || 1;
   if (qty < 1) qty = 1;
+  if (isPharm && prods[idx].exp) {
+    var expD = new Date(prods[idx].exp + "T23:59:59");
+    if (!isNaN(expD.getTime()) && expD < new Date()) {
+      alert("❌ ጊዜው ያለፈበት መድኃኒት መሸጥ አይቻልም (Expired): " + prods[idx].name + " — " + prods[idx].exp);
+      return;
+    }
+  }
   if (prods[idx].qty < qty) {
     alert("❌ Stock: " + prods[idx].qty);
     return;
@@ -452,14 +472,14 @@ function addToCart(idx) {
  
   var found = false;
   for (var c = 0; c < cart.length; c++) {
-    if (cart[c].idx === idx) {
+    if (cart[c].id === prods[idx].id) {
       cart[c].qty += qty;
       found = true;
       break;
     }
   }
   if (!found) {
-    cart.push({ idx: idx, name: prods[idx].name, price: prods[idx].price, cost: prods[idx].cost, qty: qty });
+    cart.push({ id: prods[idx].id, name: prods[idx].name, price: prods[idx].price, cost: prods[idx].cost, qty: qty });
   }
   document.getElementById('shopQtyIn').value = 1;
   drShopGrid();
@@ -493,17 +513,40 @@ function removeFromCart(idx) {
   drCart();
 }
 
+function askPinDialog(title) {
+  return new Promise(function (resolve) {
+    var ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,.8);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px;";
+    ov.innerHTML = '<div style="background:#fff;border-radius:14px;padding:16px;width:100%;max-width:320px;text-align:center;">' +
+      '<div id="pdT" style="font-weight:bold;margin-bottom:10px;color:#0f172a;"></div>' +
+      '<input id="pdIn" type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="width:100%;padding:12px;font-size:20px;text-align:center;letter-spacing:6px;border:1px solid #94a3b8;border-radius:8px;box-sizing:border-box;">' +
+      '<div style="display:flex;gap:8px;margin-top:12px;">' +
+      '<button type="button" id="pdNo" class="br" style="flex:1;padding:10px;">✖</button>' +
+      '<button type="button" id="pdOk" class="bg" style="flex:1;padding:10px;">OK</button></div></div>';
+    document.body.appendChild(ov);
+    var inp = ov.querySelector("#pdIn");
+    ov.querySelector("#pdT").textContent = title;
+    function done(v) { ov.parentNode.removeChild(ov); resolve(v); }
+    ov.querySelector("#pdNo").onclick = function () { done(null); };
+    ov.querySelector("#pdOk").onclick = function () { done(inp.value); };
+    inp.addEventListener("keyup", function (e) { if (e.key === "Enter") done(inp.value); });
+    setTimeout(function () { inp.focus(); }, 60);
+  });
+}
+
 function unlockShopDiscount() {
-  var pin = prompt("🏷️ Owner PIN:");
-  if (pin === String(pins.owner)) {
-    var inp = document.getElementById('shopDiscIn');
-    inp.readOnly = false;
-    inp.style.background = '#fff';
-    inp.focus();
-    msg("✅");
-  } else {
-    alert("❌ PIN!");
-  }
+  askPinDialog("🏷️ Owner PIN:").then(function (pin) {
+    if (pin === null) return;
+    if (pin.trim() === String(pins.owner).trim()) {
+      var inp = document.getElementById('shopDiscIn');
+      inp.readOnly = false;
+      inp.style.background = '#fff';
+      inp.focus();
+      msg("✅");
+    } else {
+      alert("❌ PIN!");
+    }
+  });
 }
 
 function toggleCreditInput() {
@@ -539,8 +582,10 @@ function completeSale() {
     recHtml += '<div>' + escapeHtml(item.name) + ' x ' + item.qty + ' .. ' + lineTot + '</div>';
   }
 for (var d = 0; d < cart.length; d++) {
-  if (prods[cart[d].idx]) prods[cart[d].idx].qty -= cart[d].qty;
-}
+    for (var pp = 0; pp < prods.length; pp++) {
+      if (prods[pp].id === cart[d].id) { prods[pp].qty = Math.max(0, prods[pp].qty - cart[d].qty); break; }
+    }
+  }
   var disc = parseFloat(document.getElementById('shopDiscIn')?.value) || 0;
   var rev = Math.max(0, sub - disc);
   prof = Math.max(0, prof - disc);
@@ -565,7 +610,7 @@ for (var d = 0; d < cart.length; d++) {
     shopSales.push(saleObj);
     localStorage.setItem('shop_sales_' + bizType, JSON.stringify(shopSales));
     if (isDbConfigured()) {
-      var todayKey = new Date().toISOString().slice(0, 10);
+      var todayKey = localDayKey();
       fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/shop_sales/" + todayKey + ".json", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -634,15 +679,19 @@ function addProduct() {
 
 function delProd(i) {
   if (i < 0 || i >= prods.length) return;
-  if (currentRole !== "owner") {
-    var askPin = prompt("🚨 Owner PIN:");
-    if (askPin !== String(pins.owner).trim()) { alert("❌ PIN!"); return; }
+  function doDelete() {
+    if (!confirm("Delete?")) return;
+    prods.splice(i, 1);
+    localStorage.setItem(storageKey, JSON.stringify(prods));
+    drInv();
+    syncShopOnline();
   }
-  if (!confirm("Delete?")) return;
-  prods.splice(i, 1);
-  localStorage.setItem(storageKey, JSON.stringify(prods));
-  drInv();
-  syncShopOnline();
+  if (currentRole === "owner") { doDelete(); return; }
+  askPinDialog("🚨 Owner PIN:").then(function (v) {
+    if (v === null) return;
+    if (v.trim() !== String(pins.owner).trim()) { alert("❌ PIN!"); return; }
+    doDelete();
+  });
 }
 
 function drInv() {
@@ -665,13 +714,21 @@ function payCredit(i) {
   if (!c) return;
   if (!confirm(c.name + " (" + c.amount + " ETB) Paid?")) return;
   
-  shopSales.push({
+  var saleObj = {
     rev: c.amount,
-    prof: (typeof c.prof === 'number') ? c.prof : (c.amount * 0.2),
+    prof: (typeof c.prof === 'number') ? c.prof : 0,
     mode: 'credit-paid',
     tm: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  });
+  };
+  shopSales.push(saleObj);
   localStorage.setItem('shop_sales_' + bizType, JSON.stringify(shopSales));
+  if (isDbConfigured()) {
+    fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/shop_sales/" + localDayKey() + ".json", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(saleObj)
+    }).catch(function () {});
+  }
   credits.splice(i, 1);
   localStorage.setItem('shop_credits_' + bizType, JSON.stringify(credits));
   drCred();
@@ -732,17 +789,21 @@ function shareShopReport() {
 }
 function closeShopDay() {
   if (shopSales.length === 0) { msg("⚠️ Empty!"); return; }
-  if (currentRole !== "owner") {
-    var askPin = prompt("🚨 Owner PIN:");
-    if (askPin !== String(pins.owner).trim()) { alert("❌ PIN!"); return; }
+  function doClose() {
+    if (!confirm("Close today's report?")) return;
+    shopSales = [];
+    localStorage.setItem('shop_sales_' + bizType, "[]");
+    shopTopCounts = {};
+    localStorage.setItem('shop_top_' + bizType, "{}");
+    drRep();
+    msg("✅");
   }
-  if (!confirm("Close today's report?")) return;
-  shopSales = [];
-  localStorage.setItem('shop_sales_' + bizType, "[]");
-  shopTopCounts = {};
-  localStorage.setItem('shop_top_' + bizType, "{}");
-  drRep();
-  msg("✅");
+  if (currentRole === "owner") { doClose(); return; }
+  askPinDialog("🚨 Owner PIN:").then(function (v) {
+    if (v === null) return;
+    if (v.trim() !== String(pins.owner).trim()) { alert("❌ PIN!"); return; }
+    doClose();
+  });
 }
 
 function sendShopSupport() {
@@ -771,7 +832,7 @@ function drShopQR() {
 function syncShopOnline() {
   if (!isDbConfigured()) return;
   var mapped = prods.map(function (p, i) {
-    return { id: "shp_" + i, ti: p.name, am: p.name, en: p.name, p: p.price, stk: p.qty };
+    return { id: p.id || ("shp_" + i), ti: p.name, am: p.name, en: p.name, p: p.price, stk: p.qty };
   });
   fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/info.json", {
     method: "PATCH",

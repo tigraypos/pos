@@ -84,8 +84,11 @@
   
   <div style="text-align:center;margin-top:15px;font-size:11px;color:#64748b;">Tigray POS — Developed by <b>Robel</b> • <a href="#" onclick="openCallBox(); return false;" style="color:#0284c7;text-decoration:none;font-weight:bold;padding:6px 4px;display:inline-block;">📞 093 663 8641</a></div>
 </div>
+
 <script>
+// ==================== UTILITY ====================
 function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];});}
+
 var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
 
 function safeParse(key, fallback) {
@@ -101,48 +104,79 @@ function setText(id, txt) {
   if (el) el.innerText = txt;
 }
 
-
 function isPlausibleRef(r) {
   r = String(r || "").trim();
   return r.length >= 8 && r.length <= 30 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
 }
+
+// ==================== SMS PARSING ====================
 function parseBankSms(text) {
   var t = String(text || ""), refs = [], m;
+  // የአስተያየት (feedback) ሊንክ በሁሉም SMS ውስጥ ተመሳሳይ ስለሆነ እንደ Ref እንዳይያዝ ማስወገድ
+  t = t.replace(/https?:\/\/forms\.gle\/\S+/gi, " ");
+  
+  // CBE receipt URL
   var reCbeV2 = /mbreciept\.cbe\.com\.et\/([A-Za-z0-9\-_]{8,45})/gi;
   while ((m = reCbeV2.exec(t))) refs.push(m[1].replace(/[^A-Za-z0-9]/g, ""));
+  
+  // FT transaction codes
   var reFT = /\b(FT[A-Za-z0-9]{5,40})\b/gi;
   while ((m = reFT.exec(t))) refs.push(m[1]);
+  
+  // URL id parameter
   var reUrlId = /[?&]id=([A-Za-z0-9\-_]{5,45})/gi;
   while ((m = reUrlId.exec(t))) refs.push(m[1].replace(/[^A-Za-z0-9]/g, ""));
+  
+  // Transaction number / ref
   var reTx = /(?:\b(?:transaction\s*(?:number|no\.?|id)|ref(?:erence)?(?:\s*(?:no\.?|number))?)|\bid=|የግብይት\s*ቁጥር(?:ዎ)?|ቁ[ፅጽ]ሪ\s*ሒሳብ(?:\s*ዝተንቀሳቀሰ)?)\s*(?:is|:|፡)?\s*([A-Za-z0-9]{5,40})/gi;
   while ((m = reTx.exec(t))) refs.push(m[1]);
+  
+  // Fallback — alphanumeric codes
   var reFallback = /\b([A-Za-z0-9]{8,25})\b/g;
   while ((m = reFallback.exec(t))) {
     if (/[A-Za-z]/.test(m[1]) && /\d/.test(m[1])) refs.push(m[1]);
   }
+  
+  // Clean and deduplicate
   refs = refs.filter(function(r) {
     r = String(r || "").trim();
     return r.length >= 5 && r.length <= 45 && /^[A-Za-z0-9]+$/.test(r) && /\d/.test(r);
   }).map(function(r) { return r.toLowerCase(); });
+  
+  // Deduplicate
+  var seen = {};
+  refs = refs.filter(function(r) {
+    if (seen[r]) return false;
+    seen[r] = true;
+    return true;
+  });
+  
+  // Amount extraction
   var amt = null;
   var am = t.match(/(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)\.?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:etb|birr|br|ብር|ቕርሺ|ቅርሺ)/i);
   if (am) amt = parseFloat(String(am[1] || am[2]).replace(/,/g, ""));
+  
   return { refs: refs, amount: isNaN(amt) ? null : amt };
 }
 
+// ==================== URL PARAMS ====================
 var urlParams = new URLSearchParams(window.location.search);
 var custBiz = urlParams.get('biz') || localStorage.getItem('sys_biz_id') || "biz_000000";
 var custTable = urlParams.get('table') || "1";
 var bizType = localStorage.getItem('sys_biz_type') || "hotel";
 var bankAcc = safeParse('sys_banks', { cbe: "", tb: "", oth: "" });
+
+// Cart state (ከማንኛውም ጥሪ በፊት መታወጅ አለበት)
+var cCart = safeParse('cust_cart_' + custBiz + '_' + custTable, []);
+
 var defaultMenu = [
   { id: "m_1", ti: "ጥብሲ", am: "ጥብስ", en: "Tibs", p: 450, stk: null },
   { id: "m_2", ti: "ሽሮ", am: "ሽሮ", en: "Shiro", p: 150, stk: null },
   { id: "m_3", ti: "ቢራ", am: "ቢራ", en: "Beer", p: 80, stk: 24 }
 ];
 
-var cCart = safeParse('cust_cart_' + custBiz + '_' + custTable, []);
-var itm = safeParse('hm', null);
+// ✅ FIX: hm key collision — የደንበኛ ምናሌ የተለየ key
+var itm = safeParse('cust_hm_' + custBiz, null);
 if (!Array.isArray(itm) || itm.length === 0) {
   itm = defaultMenu;
 } else {
@@ -151,6 +185,7 @@ if (!Array.isArray(itm) || itm.length === 0) {
   }
 }
 
+// ==================== i18n ====================
 var cTrans = {
   am: {
     select: "📋 ይምረጡ (Select):",
@@ -181,7 +216,7 @@ var cTrans = {
   },
   ti: {
     select: "📋 ይምረጹ (Select):",
-    qty: "🔢 ብዛት (Qty):",
+    qty: "🔢 በዝሒ (Qty):",
     qtyHint: "(በዝሒ ፅሒፍኩም ኣብ ታሕቲ ጠውቁ)",
     yourOrder: "🛒 ዝመረጽኩሞ ዝርዝር (Your Order)",
     tip: "🎁 ንኣስተናጋጅ ቲፕ (Tip):",
@@ -235,7 +270,9 @@ var cTrans = {
   }
 };
 
+// ==================== INIT ====================
 setText('cBizName', localStorage.getItem('sys_biz_name') || "Digital Menu");
+
 function handleAuthState(user) {
   if (user) {
     var bizNameEl = document.getElementById('cBizName');
@@ -244,6 +281,8 @@ function handleAuthState(user) {
     }
   }
 }
+
+// ✅ FIX: Cloud ከተጫነ በኋላ cust_hm_ key ውስጥ ማስቀመጥ
 function loadMenuFromCloud() {
   if (!isDbConfigured()) { renderCustMenu(); return; }
   fetch(DB_URL + "/stores/" + encodeURIComponent(custBiz) + "/info.json")
@@ -256,6 +295,10 @@ function loadMenuFromCloud() {
           itm = info.items.map(function (item, idx) {
             return Object.assign({ id: item.id || ("srv_" + idx) }, item);
           });
+          // ✅ FIX: cust_hm_ key ውስጥ ማስቀመጥ (POS hm አይነካ)
+          try {
+            localStorage.setItem('cust_hm_' + custBiz, JSON.stringify(itm));
+          } catch (e) {}
         }
         if (info.banks && typeof info.banks === "object") bankAcc = info.banks;
       }
@@ -309,8 +352,10 @@ function updateMenuLanguage() {
   }
 }
 
+// ==================== CART BAR ====================
 var cBarT = { am: { view: 'ዝርዝር ይመልከቱ', n: 'ዕቃ' }, ti: { view: 'ዝርዝር ርኣዩ', n: 'ኣቕሑ' }, en: { view: 'View order', n: 'items' } };
 var billVisible = false, billObs = null, lastCartTot = 0;
+
 function refreshBadges() {
   var g = document.getElementById('cMenuGrid');
   if (!g) return;
@@ -331,6 +376,7 @@ function refreshBadges() {
     } else { el.classList.remove('sel'); }
   }
 }
+
 function refreshCartBar(tot) {
   if (typeof tot === 'number') lastCartTot = tot;
   var bar = document.getElementById('cartBar');
@@ -351,6 +397,7 @@ function refreshCartBar(tot) {
   document.getElementById('cartBarBtn').textContent = tx.view + ' ↓';
   bar.style.display = billVisible ? 'none' : 'flex';
 }
+
 function openCallBox() { var b = document.getElementById('callBox'); if (b) b.style.display = 'flex'; }
 function closeCallBox() { var b = document.getElementById('callBox'); if (b) b.style.display = 'none'; }
 function jumpToBill() {
@@ -358,6 +405,7 @@ function jumpToBill() {
   if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+// ==================== RENDER MENU ====================
 function renderCustMenu() {
   updateMenuLanguage();
   var cLgEl = document.getElementById('cLg');
@@ -390,11 +438,14 @@ function renderCustMenu() {
   }
   updateCustCart();
 }
+
+// ==================== CART ====================
 function addCustItem(i) {
   var srcItem = itm[i];
   if (!srcItem) return;
   var qIn = document.getElementById('custQtyIn');
-  var addQ = Math.max(1, parseInt(qIn ? qIn.value : 1, 10) || 1);
+  // ብዛት ከ 99 አይበልጥም (የ Firebase Rules ገደብ)
+  var addQ = Math.max(1, Math.min(99, parseInt(qIn ? qIn.value : 1, 10) || 1));
   var itemId = srcItem.id || ("m_idx_" + i);
   var price = parseFloat(srcItem.p || srcItem.price || 0);
   if (isNaN(price)) price = 0;
@@ -402,7 +453,7 @@ function addCustItem(i) {
   var found = false;
   for (var k = 0; k < cCart.length; k++) {
     if (cCart[k].id === itemId && cCart[k].p === price) {
-      cCart[k].qty = (cCart[k].qty || 1) + addQ;
+      cCart[k].qty = Math.min(99, (cCart[k].qty || 1) + addQ);
       found = true; break;
     }
   }
@@ -419,7 +470,7 @@ function addCustItem(i) {
 
 function chgCustQty(idx, delta) {
   if (!cCart[idx]) return;
-  var newQ = (cCart[idx].qty || 1) + delta;
+  var newQ = Math.min(99, (cCart[idx].qty || 1) + delta);
   if (newQ <= 0) { remCustItem(idx); return; }
   cCart[idx].qty = newQ;
   saveCart(); updateCustCart();
@@ -466,6 +517,7 @@ function updateCustCart() {
   setText('cTotal', (tot + tipVal));
 }
 
+// ==================== PAYMENT ====================
 var currentAccNum = "";
 function showAccDetails() {
   var mEl = document.getElementById('cPayMethod');
@@ -492,6 +544,7 @@ function copyAcc() {
   } else { alert("📋 አካውንት: " + currentAccNum); }
 }
 
+// ==================== SEND ORDER ====================
 function sendCustOrder() {
   var cLgEl = document.getElementById('cLg');
   var lang = cLgEl ? cLgEl.value : 'am';
@@ -516,7 +569,7 @@ function sendCustOrder() {
   }
   var grandTot = subTot + tipVal;
 
-  // 👇 የተሻሻለ የSMS እና የRef ቁጥር ማረጋገጫ
+  // ==================== SMS VERIFICATION ====================
   var extractedRef = "";
   if (m !== 'cash') {
     if (!ref || ref.length < 25) {
@@ -526,27 +579,35 @@ function sendCustOrder() {
 
     var lowSms = ref.toLowerCase();
     var hasBankName = /cbe|telebirr|awash|dashen|abyssinia|berhan|zemen|mpesa|commercial bank|ንግድ ባንክ|ቴሌብር/i.test(lowSms);
-      var hasTxWord = /transfer|credited|debited|paid|received|transaction|ref|ft\d+|የተላከ|ተቀብለዋል|ደርሶዎታል|ተቐቢሎም|ዝተንቀሳቀሰ|ልኢኾም|ሰዲዶም/i.test(lowSms);
+    var hasTxWord = /transfer|credited|debited|paid|received|transaction|ref|ft\d+|የተላከ|ተቀብለዋል|ደርሶዎታል|ተቐቢሎም|ዝተንቀሳቀሰ|ልኢኾም|ሰዲዶም/i.test(lowSms);
+    
     if (!hasBankName || !hasTxWord) {
       alert("🚨 እባክዎ ትክክለኛውን የባንክ ወይም የቴሌብር SMS ሙሉውን ኮፒ አድርገው ያስገቡ!");
       return;
     }
-var recvWords = /credited|received|ተቀብለዋል|ደርሶዎታል|ተቐቢሎም|ተቐቢልኩም|ተቀቢልኩም|ገቢ\s*ሆኗል|ገቢ\s*ኮይኑ|ኣታዊ\s*ኮይኑ/i;
-var sentWords = /debited|transferred|sent to|paid to|ልከዋል|ከፍለዋል|ተላልፏል|ተቀንሷል|ወጪ\s*ሆኗል|ወጻኢ|ወፃኢ|ልኢኽኩም|ልኢኹም|ከፊልኩም|ተመሓላሊፉ/i;
-if (recvWords.test(lowSms) && !sentWords.test(lowSms)) {
-  alert("🚨 ይህ ብር የተቀበሉበት SMS ነው። እባክዎ ብር የላኩበትን SMS ይለጥፉ!");
-  return;
-}
+    
+    var recvWords = /credited|received|ተቀብለዋል|ደርሶዎታል|ተቐቢሎም|ተቐቢልኩም|ተቀቢልኩም|ገቢ\s*ሆኗል|ገቢ\s*ኮይኑ|ኣታዊ\s*ኮይኑ/i;
+    var sentWords = /debited|transferred|sent to|paid to|ልከዋል|ከፍለዋል|ተላልፏል|ተቀንሷል|ወጪ\s*ሆኗል|ወጻኢ|ወፃኢ|ልኢኽኩም|ልኢኹም|ከፊልኩም|ተመሓላሊፉ/i;
+    
+    if (recvWords.test(lowSms) && !sentWords.test(lowSms)) {
+      alert("🚨 ይህ ብር የተቀበሉበት SMS ነው። እባክዎ ብር የላኩበትን SMS ይለጥፉ!");
+      return;
+    }
+    
     var parsed = parseBankSms(ref);
     if (parsed.refs.length === 0) {
       alert("🚨 በ SMS ውስጥ የክፍያ መለያ ቁጥር (Transaction/Ref ID) አልተገኘም! ሙሉውን SMS ይለጥፉ።");
       return;
     }
+    
+    // ✅ FIX: FT ቅድሚያ መስጠት
+    var ftRefs = parsed.refs.filter(function(r) { return /^ft/i.test(r); });
+    extractedRef = (ftRefs.length > 0 ? ftRefs[0] : parsed.refs[0]).toUpperCase();
+    
     if (parsed.amount === null || parsed.amount + 0.009 < grandTot) {
       alert(t.errAmt.replace("{amt}", grandTot));
       return;
     }
-    extractedRef = parsed.refs[0].toUpperCase();
   }
 
   var newCode = "#ORD-" + Math.floor(1000 + Math.random() * 9000);
@@ -561,8 +622,8 @@ if (recvWords.test(lowSms) && !sentWords.test(lowSms)) {
     table: tNum,
     items: cCart,
     payment: paySummary,
-    ref: extractedRef,     // ንጹህ የባንክ Ref ቁጥር (ለDuplicate Check እና ለAuto-Match)
-    fullSms: ref,          // ሙሉ SMS ጽሑፍ (ካሸሩ እንዲያየው)
+    ref: extractedRef,
+    fullSms: ref,
     orderCode: newCode,
     tip: tipVal,
     ownInjera: hasOwnInjera,
@@ -584,11 +645,10 @@ if (recvWords.test(lowSms) && !sentWords.test(lowSms)) {
       body: JSON.stringify(orderData)
     })
     .then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);   // Firebase "permission denied" ምላሽ ነው፣ ስህተት አይደለም ብሎ አይታለፍም
+      if (!r.ok) throw new Error("HTTP " + r.status);
       onDone();
     })
     .catch(function () {
-      // ትዕዛዙ አልተላከም: cart በስልኩ ላይ ይቆያል፣ እንደገና መሞከር ይቻላል
       alert(t.errOffline);
       if (btn) { btn.disabled = false; btn.innerText = t.send; }
     });
@@ -629,9 +689,11 @@ function showOrderSuccess(newCode, paySummary) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+// ==================== START ====================
 loadMenuFromCloud();
 handleAuthState({ uid: 'guest' });
 </script>
+
 <div id="callBox" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:100;background:rgba(15,23,42,.7);align-items:center;justify-content:center;padding:16px;">
   <div style="background:#fff;border-radius:14px;padding:18px;width:100%;max-width:320px;text-align:center;">
     <div style="font-size:15px;font-weight:bold;color:#0f172a;">📞 Robel</div>

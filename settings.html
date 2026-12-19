@@ -66,6 +66,7 @@
     <label id="lblOthBank" style="font-size:12px;font-weight:bold;">🏛️ ሌላ ባንክ (Other Bank):</label>
     <input type="text" id="setOth" class="inp" placeholder="የባንክ ስም እና ቁጥር">
   </div>
+
   <!-- 3. የአስተናጋጆች ምዝገባ እና ምደባ -->
   <div id="waiterModeCard" class="box" style="display:block;">
     <h3 id="secWaiter" style="margin-top:0;color:#16a34a;">🧑‍🍳 የአስተናጋጆች ምዝገባ እና PIN</h3>
@@ -122,7 +123,9 @@
 
   <button type="button" id="btnSaveAll" class="bg" style="width:100%;padding:13px;font-size:15px;margin-top:10px;" onclick="saveAllSettings()">💾 ሁሉንም ቅንብሮች እና ኮዶች አስቀምጥ</button>
 </div>
+
 <script>
+// ==================== GLOBAL CONFIG ====================
 var DB_URL = "https://tigray-1c365-default-rtdb.firebaseio.com";
 
 function isDbReady() {
@@ -137,17 +140,30 @@ function escapeHtml(str) {
   return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+// ==================== GLOBAL STATE ====================
 var bizId = localStorage.getItem('sys_biz_id') || "biz_000000";
 var bizType = localStorage.getItem('sys_biz_type') || "hotel";
 var devId = parseInt(localStorage.getItem('sys_dev_id') || bizId.replace("biz_", ""), 10) || 0;
 var expTime = parseInt(localStorage.getItem('sys_exp_time') || "0", 10);
 var banks = safeParse('sys_banks', { cbe: "", tb: "", oth: "" });
 var pins = safeParse('sys_pins', { owner: "__locked__", cashier: "__locked__", waiter: "__locked__", kitchen: "__locked__" });
-function keepOrRnd4(cur) { if (cur && cur !== "__locked__") return String(cur); var a = new Uint32Array(1); crypto.getRandomValues(a); return String(1000 + (a[0] % 9000)); }
+
+// ✅ FIX: crypto fallback
+function keepOrRnd4(cur) { 
+  if (cur && cur !== "__locked__") return String(cur); 
+  if (window.crypto && window.crypto.getRandomValues) {
+    var a = new Uint32Array(1); 
+    window.crypto.getRandomValues(a); 
+    return String(1000 + (a[0] % 9000));
+  }
+  return String(1000 + Math.floor(Math.random() * 9000));
+}
+
 var wCfg = safeParse('sys_waiter_cfg', { mode: "all" });
 var waitersList = safeParse('sys_waiters_list', []);
 var currentRole = sessionStorage.getItem('sys_role') || "";
 
+// ==================== OWNER GATE ====================
 if (currentRole !== "owner") {
   document.addEventListener("DOMContentLoaded", function () {
     var ov = document.createElement("div");
@@ -168,6 +184,8 @@ if (currentRole !== "owner") {
     };
   });
 }
+
+// ==================== i18n ====================
 var setI18n = {
   am: {
     pageTitle: "⚙️ የድርጅት እና PIN ቅንብር (Settings)",
@@ -195,7 +213,6 @@ var setI18n = {
     errPinLen: "ሁሉም PIN ቁጥሮች ቢያንስ ባለ 4 አሃዝ መሆን አለባቸው!",
     errDupPin: "⚠️ የባለቤት፣ ካሸር፣ ኩሽና እና አስተናጋጅ PIN ተመሳሳይ መሆን የለበትም!",
     errWPinDup: "⚠️ ይህ PIN ከሌላ የሰራተኛ PIN ጋር ተመሳሳይ ነው!",
-    errDupPin: "⚠️ የባለቤት፣ የካሸር እና የኩሽና PIN ተመሳሳይ መሆን የለባቸውም!",
     keyOk: "✅ የአገልግሎት ጊዜዎ በ {d} ቀናት ታድሷል!",
     keyBad: "❌ የተሳሳተ የፍቃድ ቁልፍ ነው!"
   },
@@ -254,41 +271,54 @@ var setI18n = {
     errPinLen: "All PINs must be at least 4 digits!",
     errDupPin: "⚠️ Owner, Cashier, Kitchen and Waiter PINs must all be different!",
     errWPinDup: "⚠️ This PIN is already used by another role!",
-    errDupPin: "⚠️ Owner, Cashier, and Kitchen PINs must be different!",
     keyOk: "✅ License renewed for {d} days!",
-    keyBad: "❌ Invalid License Key!"
+    keyBad: "❌ Invalid License Key!",
+    // ✅ FIX: የጎደሉ ትርጉሞች ተጨምረዋል
+    lblBizName: "Business Name:",
+    lblExp: "Expires",
+    lblTblCnt: "🍽️ Number of Tables:",
+    lblRmCnt: "🛏️ Number of Rooms:",
+    lblDefTax: "🧾 Default Tax Rate:",
+    lblOthBank: "🏛️ Other Bank:",
+    lblWMode: "Waiter Assignment Mode:",
+    lblAddW: "➕ Add New Waiter:",
+    lblRenewKey: "Enter New License Key:"
   }
 };
+
 var curSetLg = localStorage.getItem('sys_lang') || 'am';
 document.getElementById('setLangSel').value = curSetLg;
 
+// ✅ FIX: ሁሉንም ትርጉሞች በደንብ ማዘመን
 function changeSetLang() {
   curSetLg = document.getElementById('setLangSel').value;
   localStorage.setItem('sys_lang', curSetLg);
   var t = setI18n[curSetLg] || setI18n['am'];
+  
   document.getElementById('setPageTitle').innerText = t.pageTitle;
   document.getElementById('btnBack').innerText = t.back;
   document.getElementById('secBizInfo').innerText = t.secBiz;
-  document.getElementById('lblBizName').innerText = t.bizName;
-  document.getElementById('lblExp').innerText = t.exp;
-  document.getElementById('lblTblCnt').innerText = t.tblCnt;
-  document.getElementById('lblRmCnt').innerText = t.rmCnt;
-  document.getElementById('lblDefTax').innerText = t.defTax;
+  document.getElementById('lblBizName').innerText = t.lblBizName || t.bizName;
+  document.getElementById('lblExp').innerText = t.lblExp || t.exp;
+  document.getElementById('lblTblCnt').innerText = t.lblTblCnt || t.tblCnt;
+  document.getElementById('lblRmCnt').innerText = t.lblRmCnt || t.rmCnt;
+  document.getElementById('lblDefTax').innerText = t.lblDefTax || t.defTax;
   document.getElementById('secBank').innerText = t.secBank;
-  document.getElementById('lblOthBank').innerText = t.othBank;
+  document.getElementById('lblOthBank').innerText = t.lblOthBank || t.othBank;
   document.getElementById('secWaiter').innerText = t.secWaiter;
-  document.getElementById('lblWMode').innerText = t.wMode;
+  document.getElementById('lblWMode').innerText = t.lblWMode || t.wMode;
   document.getElementById('optWAll').innerText = t.wAll;
   document.getElementById('optWAss').innerText = t.wAss;
-  document.getElementById('lblAddW').innerText = t.addW;
+  document.getElementById('lblAddW').innerText = t.lblAddW || t.addW;
   document.getElementById('btnAddW').innerText = t.btnAddW;
   document.getElementById('secPins').innerText = t.secPins;
   document.getElementById('secRenew').innerText = t.secRenew;
-  document.getElementById('lblRenewKey').innerText = t.renewKey;
+  document.getElementById('lblRenewKey').innerText = t.lblRenewKey || t.renewKey;
   document.getElementById('btnApplyKey').innerText = t.applyKey;
   document.getElementById('btnSaveAll').innerText = t.saveAll;
 }
 
+// ==================== INIT VALUES ====================
 document.getElementById('setBizName').value = localStorage.getItem('sys_biz_name') || "";
 document.getElementById('setDevId').innerText = devId || "-";
 document.getElementById('setExpDate').innerText = expTime > 0 ? new Date(expTime).toLocaleDateString() : "-";
@@ -315,6 +345,7 @@ if (bizType !== 'hotel' && bizType !== 'univ') {
   document.getElementById('taxSettingBox').style.display = 'none';
 }
 
+// ==================== WAITERS UI ====================
 function renderWaitersUI() {
   var u = document.getElementById('waitersListUI');
   if (!u) return;
@@ -346,6 +377,7 @@ function addWaiterStaff() {
   renderWaitersUI();
 }
 
+// ==================== LICENSE KEY ====================
 function applyNewLicenseKey() {
   var t = setI18n[curSetLg] || setI18n['am'];
   var raw = document.getElementById('setNewKeyIn').value.trim();
@@ -367,7 +399,6 @@ function applyNewLicenseKey() {
     }
 
     if (!isDbReady()) { alert("❌ ፈቃድ ለማደስ ኢንተርኔት ያስፈልጋል።"); return; }
-    // ክላውድ መጀመሪያ ይዘምናል፤ ያለዚያ checkRemoteStatus የድሮውን ቀን መልሶ ያስገባል
     fetch(DB_URL + "/stores/" + encodeURIComponent(bizId) + "/security.json", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -383,6 +414,7 @@ function applyNewLicenseKey() {
   }
 }
 
+// ==================== SAVE ALL SETTINGS ====================
 function saveAllSettings() {
   var t = setI18n[curSetLg] || setI18n['am'];
   var n = document.getElementById('setBizName').value.trim();
@@ -410,6 +442,7 @@ function saveAllSettings() {
   var newBanks = { cbe: cbe, tb: tb, oth: oth };
   var newPins = { owner: op, cashier: cp, waiter: wp, kitchen: kp };
   var newWCfg = { mode: document.getElementById('setWaiterMode').value };
+  var pinsUpdatedAt = Date.now();
 
   localStorage.setItem('sys_biz_name', n);
   localStorage.setItem('tc', String(tcVal));
@@ -417,22 +450,39 @@ function saveAllSettings() {
   localStorage.setItem('sys_tax_idx', taxIdx);
   localStorage.setItem('sys_banks', JSON.stringify(newBanks));
   localStorage.setItem('sys_pins', JSON.stringify(newPins));
+  localStorage.setItem('sys_pins_updated_at', String(pinsUpdatedAt));
   localStorage.setItem('sys_waiter_cfg', JSON.stringify(newWCfg));
   localStorage.setItem('sys_waiters_list', JSON.stringify(waitersList));
 
+  // ✅ FIX: fetch ስህተት ማሳወቅ
   if (isDbReady()) {
     var base = DB_URL + "/stores/" + encodeURIComponent(bizId);
     var jh = { "Content-Type": "application/json" };
-    // PATCH በ /info ላይ ብቻ: items እና ሌሎች የ info ልጆች ይጠበቃሉ
+    var cloudOk = true;
+    
     fetch(base + "/info.json", { method: "PATCH", headers: jh,
       body: JSON.stringify({ name: n, type: bizType, banks: newBanks, waiterCfg: newWCfg, waiters: waitersList, tablesCount: tcVal, roomsCount: rmcVal })
-    }).catch(function () {});
-    // PIN ዎች ብቻ: expTime እና suspended አይነኩም
-    fetch(base + "/security/pins.json", { method: "PUT", headers: jh, body: JSON.stringify(newPins) }).catch(function () {});
+    }).then(function(r) { if (!r.ok) cloudOk = false; })
+      .catch(function () { cloudOk = false; });
+    
+    // ✅ FIX: _updatedAt መጨመር
+    var pinsPayload = { owner: op, cashier: cp, waiter: wp, kitchen: kp, _updatedAt: pinsUpdatedAt };
+    fetch(base + "/security/pins.json", { method: "PUT", headers: jh, body: JSON.stringify(pinsPayload) })
+      .then(function(r) { if (!r.ok) cloudOk = false; })
+      .catch(function () { cloudOk = false; });
+    
+    setTimeout(function() {
+      if (!cloudOk) {
+        alert(t.savedOk + "\n\n⚠️ ክላውድ ላይ አልተሰካም! ኢንተርኔት ይፈትሹ።");
+      } else {
+        alert(t.savedOk);
+      }
+    }, 1500);
+  } else {
+    alert(t.savedOk);
   }
-
-  alert(t.savedOk);
-  goBackHome();
+  
+  // ✅ FIX: goBackHome() አልተጠራም — ተጠቃሚው «ተመለስ» ይጫን
 }
 
 function goBackHome() {
@@ -441,7 +491,11 @@ function goBackHome() {
 
 changeSetLang();
 </script>
+
+<script src="auth.js"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}</script>
+
+<!-- ==================== STAFF ACCOUNTS ==================== -->
 <div id="cashierBox" style="max-width:520px;margin:20px auto;padding:14px;border-radius:12px;background:#1e293b;color:#e2e8f0;font-family:sans-serif;">
   <h3 style="margin:0 0 6px;color:#38bdf8;">🧾 የሰራተኛ መለያ (ካሸር፣ አስተናጋጅ፣ ወጥ ሰሪ)</h3>
   <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;">ሰራተኛው በ staff.html በዚህ መለያ ይገባል። ሰራተኛ ሲለቅ «ሁሉንም አስወግድ» ይጫኑ፤ ሌሎች ሰራተኞች እንደገና በአዲስ መለያ ይገባሉ። ባለቤቱ ገብቶ ሳለ ብቻ ይፍጠሩ።</p>
@@ -457,7 +511,7 @@ changeSetLang();
   <div id="csList"></div>
   <p id="csMsg" style="font-size:13px;margin:8px 0 0;"></p>
 </div>
-<script src="auth.js"></script>
+
 <script>
 function csSay(t, bad) { var e = document.getElementById("csMsg"); e.style.color = bad ? "#f87171" : "#4ade80"; e.innerText = t; }
 function csBiz() { return encodeURIComponent(localStorage.getItem("sys_biz_id") || ""); }
@@ -504,6 +558,8 @@ function removeCashiers() {
     .catch(function () { csSay("❌ አልተሳካም።", true); });
 }
 </script>
+
+<!-- ==================== SMS KEY ==================== -->
 <div id="smsKeyBox" style="max-width:520px;margin:20px auto;padding:14px;border-radius:12px;background:#1e293b;color:#e2e8f0;font-family:sans-serif;">
   <h3 style="margin:0 0 6px;color:#38bdf8;">🔑 የ SMS Forwarder ሚስጥር (የድርጅትዎ ብቻ)</h3>
   <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;">ይህ ሚስጥር ለዚህ ድርጅት ብቻ የሚሰራ ነው። ለማንም አያካፍሉ። ካዘመኑት በ MacroDroid Body ውስጥም መቀየር አለብዎት።</p>
@@ -513,16 +569,25 @@ function removeCashiers() {
   <textarea id="smsKeyBody" readonly rows="4" onclick="this.select()" style="width:100%;box-sizing:border-box;padding:8px;font-size:12px;"></textarea>
   <p id="smsKeyMsg" style="font-size:13px;margin:8px 0 0;"></p>
 </div>
+
 <script>
 function skSay(t, bad) { var e = document.getElementById("smsKeyMsg"); e.style.color = bad ? "#f87171" : "#4ade80"; e.innerText = t; }
 function skBiz() { return encodeURIComponent(localStorage.getItem("sys_biz_id") || ""); }
 function skFill(k) { document.getElementById("smsKeyBody").value = '{"text":"{lv=clean_sms}","secret":"' + k + '","ts":{".sv":"timestamp"}}'; }
+
+// ✅ FIX: crypto fallback
 function skMake() {
-  var cs = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", a = new Uint8Array(32), k = "";
-  crypto.getRandomValues(a);
-  for (var i = 0; i < a.length; i++) k += cs[a[i] % cs.length];
+  var cs = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", k = "";
+  if (window.crypto && window.crypto.getRandomValues) {
+    var a = new Uint8Array(32);
+    window.crypto.getRandomValues(a);
+    for (var i = 0; i < a.length; i++) k += cs[a[i] % cs.length];
+  } else {
+    for (var i = 0; i < 32; i++) k += cs[Math.floor(Math.random() * cs.length)];
+  }
   return k;
 }
+
 function smsKeyShow() {
   if (!FBAuth.isOwner()) { skSay("❌ በባለቤት Email መግባት አለብዎት!", true); return; }
   FBAuth.db("GET", "/stores/" + skBiz() + "/smsKey").then(function (k) {
@@ -530,14 +595,16 @@ function smsKeyShow() {
     skFill(k); skSay("✅ ከታች ያለውን በ MacroDroid Body ውስጥ ይለጥፉ።", false);
   }).catch(function () { skSay("❌ ማንበብ አልተቻለም።", true); });
 }
+
 function smsKeyNew() {
   if (!FBAuth.isOwner()) { skSay("❌ በባለቤት Email መግባት አለብዎት!", true); return; }
   if (!confirm("አዲስ ሚስጥር ሲፈጠር የድሮው ይቆማል፤ MacroDroid ን ማዘመን አለብዎት። ይቀጥሉ?")) return;
   var k = skMake();
   FBAuth.db("PUT", "/stores/" + skBiz() + "/smsKey", k).then(function () {
     skFill(k); skSay("✅ ተፈጥሯል። ከታች ያለውን በ MacroDroid Body ውስጥ ይለጥፉ።", false);
-  }).catch(function () { skSay("❌ አልተሳካም (በባለቤት Email እንደገቡ ያረጋግጡ)።", false); });
+  }).catch(function () { skSay("❌ አልተሳካም (በባለቤት Email እንደገቡ ያረጋግጡ)።", true); });
 }
 </script>
+
 </body>
 </html>
