@@ -1495,6 +1495,8 @@ function applyRoleUI() {
   for (var i = 0; i < ownerEls.length; i++) ownerEls[i].style.display = (currentRole === "owner") ? "inline-block" : "none";
   var rmBtn = document.getElementById("navRmBtn");
   if (rmBtn) rmBtn.style.display = (bizType === "univ") ? "none" : "inline-block";
+    var rmCntEl = document.getElementById("rmCntDisp");
+  if (rmCntEl && rmCntEl.parentNode && rmCntEl.parentNode.parentNode) rmCntEl.parentNode.parentNode.style.display = (bizType === "univ") ? "none" : "flex";
   var cashEls = document.querySelectorAll(".cashier-plus");
   for (var j = 0; j < cashEls.length; j++) cashEls[j].style.display = (currentRole === "owner" || currentRole === "cashier") ? "inline-block" : "none";
   if (currentRole === "kitchen") sh("kB");

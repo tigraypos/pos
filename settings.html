@@ -344,7 +344,10 @@ if (bizType !== 'hotel' && bizType !== 'univ') {
   document.getElementById('waiterDefPinBox').style.display = 'none';
   document.getElementById('taxSettingBox').style.display = 'none';
 }
-
+if (bizType === 'univ') {
+  var rmInp = document.getElementById('setRoomCount');
+  if (rmInp && rmInp.parentNode) rmInp.parentNode.style.display = 'none';
+}
 // ==================== WAITERS UI ====================
 function renderWaitersUI() {
   var u = document.getElementById('waitersListUI');
