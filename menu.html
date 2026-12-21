@@ -227,7 +227,7 @@ var cTrans = {
     tb: "📱 Telebirr (ቴለብር)",
     other: "🏛️ ካልእ ባንክ (Other Bank)",
     copy: "📋 ቁጽሪ ኮፒ ግበር (Copy)",
-    refPlaceholder: "ካብ ቴለብር/ባንክ ዝመጸ ሙሉእ SMS ኣብዚ ኣእትዉ...",
+    refPlaceholder: "ካብ ቴሌብር/ባንክ ዝመጸ ሙሉእ SMS ኣብዚ ኣእትዉ...",
     send: "✅ ትእዛዝ ስደድ (Send Order)",
     success: "✅ ትእዛዝኩም ተላኢኹ! ኮድ ትእዛዝኩም፦",
     outOfStock: "❌ ተወዲኡ (Out of stock)",
@@ -239,7 +239,7 @@ var cTrans = {
     errEmpty: "በጃኹም መጀመርያ ምረጹ!",
     errSms: "🚨 በጃኹም ካብ ቴለብር ወይ ባንክ ዝመጸ ሙሉእ ናይ ምርግጋጽ SMS ኮፒ ገይርኩም ኣብዚ ለጥፉ!",
     errAmt: "⚠️ እቲ ዝኸፈልኩሞ ቅርሺ ({amt} ETB) ኣብቲ SMS ኣይተረኽበን! ትኽክለኛ ቅርሺ ክፈሉ።",
-    errOffline: "⚠️ ትእዛዝ ናብ ላይክላውድ ኣይተላእከን፣ ግን ኣብ ስልክኹም ተቐሚጡ ኣሎ። ንኣስተናጋጅ ኣልቕሩ።"
+    errOffline: "⚠️ ትእዛዝ ናብ ክላውድ ኣይተላእከን፣ ግን ኣብ ስልክኹም ተቐሚጡ ኣሎ። ንኣስተናጋጅ ኣፍልጡ።"
   },
   en: {
     select: "📋 Select:",
@@ -618,17 +618,24 @@ function sendCustOrder() {
   var hasOwnInjera = ownInjEl ? ownInjEl.checked : false;
   var tNum = parseInt(custTable, 10) || 1;
 
-  var orderData = {
-    table: tNum,
-    items: cCart,
-    payment: paySummary,
-    ref: extractedRef,
-    fullSms: ref,
-    orderCode: newCode,
-    tip: tipVal,
-    ownInjera: hasOwnInjera,
-    time: Date.now()
+var itemsToSend = cCart.map(function(item) {
+  return {
+    id: item.id,
+    qty: item.qty || 1
   };
+});
+
+var orderData = {
+  table: tNum,
+  items: itemsToSend,
+  payment: paySummary,
+  ref: extractedRef,
+  fullSms: ref,
+  orderCode: newCode,
+  tip: tipVal,
+  ownInjera: hasOwnInjera,
+  time: Date.now()
+};
 
   var btn = document.getElementById('sendOrdBtn');
   if (btn) { btn.disabled = true; btn.innerText = t.sending; }
