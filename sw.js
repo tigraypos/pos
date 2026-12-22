@@ -1,4 +1,4 @@
-var CACHE_NAME = 'tigray-pos-v2';
+var CACHE_NAME = 'tigray-pos-v3';
 var ASSETS = [
   './index.html',
   './hotel.html',
