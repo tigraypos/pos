@@ -7,6 +7,13 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* ለሆቴል/ካፌ ብቻ የሚታዩ ክፍሎች */
+    body:not(.hotel-mode) #cashierBox,
+    body:not(.hotel-mode) #smsKeyBox {
+      display: none !important;
+    }
+  </style>
 </head>
 <body>
 
@@ -148,6 +155,11 @@ var expTime = parseInt(localStorage.getItem('sys_exp_time') || "0", 10);
 var banks = safeParse('sys_banks', { cbe: "", tb: "", oth: "" });
 var pins = safeParse('sys_pins', { owner: "__locked__", cashier: "__locked__", waiter: "__locked__", kitchen: "__locked__" });
 
+// ✅ ለሆቴል/ካፌ ብቻ Staff Accounts እና SMS Key አሳይ
+if (bizType === 'hotel' || bizType === 'univ') {
+  document.body.classList.add('hotel-mode');
+}
+
 // ✅ FIX: crypto fallback
 function keepOrRnd4(cur) { 
   if (cur && cur !== "__locked__") return String(cur); 
@@ -273,7 +285,6 @@ var setI18n = {
     errWPinDup: "⚠️ This PIN is already used by another role!",
     keyOk: "✅ License renewed for {d} days!",
     keyBad: "❌ Invalid License Key!",
-    // ✅ FIX: የጎደሉ ትርጉሞች ተጨምረዋል
     lblBizName: "Business Name:",
     lblExp: "Expires",
     lblTblCnt: "🍽️ Number of Tables:",
